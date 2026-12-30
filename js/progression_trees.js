@@ -651,6 +651,14 @@ const ProgressionTrees = {
     }
 
     this.render();
+    // En móvil el lienzo del árbol es panorámico: abrir centrado y desplazar con el dedo.
+    requestAnimationFrame(() => {
+      const area = document.getElementById('tree-content-area');
+      if (area && area.scrollWidth > area.clientWidth) {
+        area.scrollLeft = (area.scrollWidth - area.clientWidth) / 2;
+        area.scrollTop = Math.max(0, area.scrollHeight - area.clientHeight);
+      }
+    });
   },
 
   close: function() {

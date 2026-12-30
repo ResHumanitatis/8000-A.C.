@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>8000 A.C. — Supervivencia neolítica</title>
 <meta name="description" content="8000 A.C. — RPG de supervivencia neolítico en el navegador: explora un mundo procedural, caza, recolecta y haz crecer a tu clan.">
 <meta name="theme-color" content="#171310">
@@ -1336,6 +1336,153 @@
   .custom-actions button:hover { border-color:var(--hematite-soft); }
   #charAnimePreview { position:absolute; left:50%; top:6px; transform:translateX(-50%); height:376px; width:340px; pointer-events:none; filter:drop-shadow(0 14px 18px rgba(0,0,0,.6)); }
   .anime-portrait-badge { display:none; }
+
+  /* Corrección creación 3D móvil (30 dic 2026): sin foto fija sobre el 3D,
+     paneles apilados, preview fijo al hacer scroll y DESPERTAR siempre tocable. */
+  #charAnimePreview { display:none !important; }
+  #screen-char { justify-content:flex-start; overflow:hidden; padding:18px 12px 12px; }
+  #screen-char > h1 { margin:0 0 14px; text-align:center; }
+  .char-layout { box-sizing:border-box; min-height:0; }
+  .char-col, .char-col-3d { min-width:0; }
+  .canvas-3d-wrapper { width:100%; }
+  #charPreviewCanvas { touch-action:pan-y; }
+  .char-zoom-label { position:absolute; top:10px; left:10px; z-index:6; padding:6px 10px; border:1px solid rgba(217,184,120,.55); border-radius:999px; background:rgba(14,11,8,.82); color:var(--bone); font-size:.72rem; letter-spacing:1.4px; text-transform:uppercase; pointer-events:none; }
+  .viewport-controls { left:50%; transform:translateX(-50%); max-width:calc(100% - 16px); align-items:center; }
+  .view-rotate-btn { min-height:40px; min-width:44px; padding:6px 10px; white-space:nowrap; }
+  .name-hint { margin-top:5px; color:var(--bone-dim); font-size:.74rem; line-height:1.35; }
+  #btn-crear { min-height:58px; font-size:1.08rem; letter-spacing:3px; position:relative; z-index:20; pointer-events:auto; }
+  .opt-cell { min-height:48px; }
+  .selector-btn { min-width:44px; min-height:44px; }
+  .attr-btn { width:40px; height:40px; }
+  input[type="text"] { font-size:16px; user-select:text; -webkit-user-select:text; }
+  @media (max-width: 820px) {
+    html, body { overflow-x:hidden; }
+    #screen-char { padding:10px 8px 0; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+    #screen-char > h1 { font-size:1.65rem; letter-spacing:3px; margin:2px 0 10px; }
+    .char-layout { flex-direction:column; width:100%; max-width:560px; max-height:none; gap:14px; padding:12px 12px 96px; margin:0 auto; }
+    .char-col { width:100%; }
+    .char-col-scroll { order:2; overflow:visible; max-height:none; padding-right:0; }
+    .char-col-3d { order:1; position:sticky; top:0; z-index:30; padding:8px 8px 6px; background:linear-gradient(180deg, rgba(28,21,15,.98), rgba(28,21,15,.94)); border:1px solid rgba(93,74,51,.75); border-radius:16px 5px 16px 6px; box-shadow:0 12px 28px rgba(0,0,0,.55); }
+    .char-col-attrs { order:3; }
+    .viewport-title { margin-bottom:6px; }
+    .canvas-3d-wrapper { height:min(42dvh, 340px); min-height:280px; }
+    .class-strip { margin-top:6px; }
+    .class-strip img { height:46px; }
+    .class-strip figcaption { font-size:.54rem; }
+    #char-summary-tag { margin-top:5px; text-align:center; }
+    .opt-grid { gap:6px; }
+    .opt-cell svg { width:30px; height:30px; }
+    .custom-actions button { min-height:46px; }
+    .attr-row { min-height:46px; font-size:1rem; }
+    #btn-crear { position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom)); width:auto !important; margin:0 !important; z-index:90; box-shadow:0 14px 34px rgba(0,0,0,.72), 0 0 0 1px rgba(235,211,190,.25); background:linear-gradient(180deg,#8f3a22,#5f2415); color:#fff3df; }
+  }
+
+  /* ===== Móvil completo: intro, bioma, juego, HUD, menús y controles ===== */
+  #touch-controls, #touch-pause-overlay { display:none; }
+  .hud-keys-hint { color:var(--text-muted); font-size:.72rem; text-align:center; }
+  @media (max-width: 820px), (pointer: coarse) and (max-width: 1100px) {
+    html, body { width:100%; height:100dvh; overflow:hidden; overscroll-behavior:none; }
+    .screen { width:100dvw; height:100dvh; }
+    h1 { font-size:1.65rem; letter-spacing:3px; }
+    .cinematic-text { font-size:1.28rem; line-height:1.45; padding:0 22px; max-width:100%; }
+    .anime-hero { height:min(36dvh,300px); max-width:92vw; object-fit:contain; }
+    .skip-btn { right:14px; bottom:calc(14px + env(safe-area-inset-bottom)); min-height:50px; padding:12px 18px; font-size:1rem; background:rgba(20,15,10,.82); }
+    #screen-biome { justify-content:flex-start; overflow-y:auto; overflow-x:hidden; padding:calc(16px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom)); }
+    #screen-biome h1 { margin:4px 0 14px; text-align:center; }
+    .grid-2x2 { grid-template-columns:1fr 1fr; gap:10px; width:100%; max-width:560px; }
+    .card { padding:12px 8px; min-height:178px; }
+    .card .anime-card-img { height:72px; }
+    .card h3 { font-size:1rem; }
+    .card p { font-size:.8rem; }
+    /* Creación: preview pegajoso compacto mientras se hace scroll por opciones */
+    #screen-char > h1, .char-layout { flex:0 0 auto; }
+    .char-col-3d { top:calc(6px + env(safe-area-inset-top)); }
+    .canvas-3d-wrapper { height:min(34dvh,300px); min-height:252px; }
+    .class-strip { display:none; }
+    /* Juego y HUD */
+    #screen-game { overflow:hidden; touch-action:none; }
+    #gameCanvas { touch-action:none; }
+    #game-notifications { top:calc(10px + env(safe-area-inset-top)); left:64px; right:112px; width:auto; font-size:.95rem; line-height:1.3; padding:6px 8px; background:rgba(12,9,6,.55); border-radius:10px; }
+    #minimap-container { width:92px; height:92px; top:calc(10px + env(safe-area-inset-top)); right:10px; }
+    #ui-bottom { height:calc(122px + env(safe-area-inset-bottom)); padding:6px 8px calc(6px + env(safe-area-inset-bottom)); gap:6px; }
+    .orb-container { width:62px; height:62px; border-width:4px; bottom:8px; }
+    .orb-label { bottom:-14px; font-size:.62rem; }
+    .hud-center-zone { flex:1; min-width:0; gap:5px; }
+    .hud-keys-hint { display:none; }
+    .action-bar-grid { max-width:100%; overflow-x:auto; overflow-y:hidden; padding:4px; gap:4px; scrollbar-width:none; -webkit-overflow-scrolling:touch; touch-action:pan-x; }
+    .action-bar-grid::-webkit-scrollbar { display:none; }
+    .action-slot { width:40px; height:40px; flex:0 0 40px; }
+    .hud-menu-row { display:flex; gap:6px; width:100%; }
+    .hud-menu-row .inv-btn-hud { flex:1; min-height:44px; padding:8px 4px; font-size:.82rem; }
+    .hud-menu-row .pictogram { width:16px; height:16px; }
+    /* Controles táctiles */
+    #touch-controls { display:block; position:absolute; inset:0; z-index:35; pointer-events:none; }
+    #touch-controls button { pointer-events:auto; touch-action:none; -webkit-tap-highlight-color:transparent; }
+    #touch-joystick { position:absolute; left:calc(14px + env(safe-area-inset-left)); bottom:calc(140px + env(safe-area-inset-bottom)); width:128px; height:128px; border-radius:50%; border:2px solid rgba(235,211,190,.45); background:radial-gradient(circle, rgba(235,211,190,.08) 0 34%, rgba(18,13,9,.42) 36% 100%); pointer-events:auto; touch-action:none; }
+    #touch-joystick::before, #touch-joystick::after { content:""; position:absolute; background:rgba(235,211,190,.18); }
+    #touch-joystick::before { left:50%; top:10px; bottom:10px; width:1px; }
+    #touch-joystick::after { top:50%; left:10px; right:10px; height:1px; }
+    #touch-knob { position:absolute; left:50%; top:50%; width:56px; height:56px; margin:-28px 0 0 -28px; border-radius:50%; border:2px solid rgba(235,211,190,.75); background:radial-gradient(circle at 38% 32%, #6b5136, #2b2015 72%); box-shadow:0 8px 20px rgba(0,0,0,.55); }
+    .touch-action-btn { position:absolute; border-radius:50%; border:2px solid rgba(235,211,190,.65); color:#fff3df; background:rgba(43,30,20,.78); font-family:var(--display-font); font-variant:small-caps; letter-spacing:.6px; box-shadow:0 10px 24px rgba(0,0,0,.5); }
+    .touch-action-btn:active { background:rgba(184,66,38,.88); transform:scale(.96); }
+    #touch-attack { right:calc(16px + env(safe-area-inset-right)); bottom:calc(146px + env(safe-area-inset-bottom)); width:76px; height:76px; font-size:.92rem; }
+    #touch-interact { right:calc(102px + env(safe-area-inset-right)); bottom:calc(132px + env(safe-area-inset-bottom)); width:62px; height:62px; font-size:.78rem; }
+    #touch-jump { right:calc(24px + env(safe-area-inset-right)); bottom:calc(234px + env(safe-area-inset-bottom)); width:58px; height:58px; font-size:.78rem; }
+    #touch-pause-btn { position:absolute; left:calc(10px + env(safe-area-inset-left)); top:calc(10px + env(safe-area-inset-top)); width:50px; height:50px; border-radius:14px 5px 14px 6px; border:1px solid rgba(235,211,190,.6); color:#fff3df; background:rgba(24,18,12,.82); font-size:1rem; }
+    #touch-pause-overlay { position:absolute; inset:0; z-index:80; align-items:center; justify-content:center; padding:20px; background:rgba(5,4,3,.72); backdrop-filter:blur(4px); }
+    #touch-pause-overlay.active { display:flex; }
+    .touch-pause-card { width:min(340px,100%); padding:22px; border:1px solid var(--ochre); border-radius:18px 6px 18px 7px; background:var(--stone-noise),linear-gradient(160deg,#2c2318,#17120d); text-align:center; box-shadow:0 24px 60px rgba(0,0,0,.75); }
+    .touch-pause-card h2 { font-family:var(--display-font); font-variant:small-caps; letter-spacing:3px; color:var(--bone); margin-bottom:16px; }
+    .touch-pause-card button { display:block; width:100%; min-height:52px; margin:9px 0; border:1px solid #6b543a; border-radius:12px 4px 12px 5px; background:linear-gradient(180deg,#3d2f1f,#241b12); color:var(--bone); font-family:var(--display-font); font-variant:small-caps; font-size:1rem; letter-spacing:1.5px; }
+    /* Ficha / inventario: una columna con scroll */
+    #inventory-panel { top:calc(6px + env(safe-area-inset-top)); left:6px; right:6px; bottom:calc(6px + env(safe-area-inset-bottom)); width:auto; height:auto; max-width:none; transform:none; flex-direction:column; overflow-y:auto; overflow-x:hidden; padding:12px; gap:12px; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+    .inv-col { flex:0 0 auto; width:100%; overflow:visible; padding:12px; }
+    #inventory-panel > .close-btn, #world-map-panel > .close-btn { position:sticky; top:6px; align-self:flex-end; width:48px; height:48px; flex:0 0 auto; }
+    .tree-launcher-card { min-height:64px; }
+    .bag-slot { width:52px; height:52px; }
+    .inventory-grid-area { grid-auto-rows:64px; }
+    .materials-reserve-container { max-height:none; }
+    .paperdoll-surrounded-stage { gap:6px; }
+    #portraitCanvas { width:118px; height:202px; }
+    .slots-flank-column .slot, .slots-bottom-weapons-row .slot { width:46px; height:46px; }
+    .combat-stats-grid { grid-template-columns:1fr; }
+    .combat-stat-row { font-size:.82rem; padding:6px 8px; }
+    /* Mapa */
+    #world-map-panel { top:calc(6px + env(safe-area-inset-top)); left:6px; right:6px; bottom:calc(6px + env(safe-area-inset-bottom)); width:auto; height:auto; }
+    .map-header { flex-wrap:wrap; gap:8px; padding:10px; }
+    .map-title { font-size:1rem; }
+    .map-zoom-controls { display:flex; flex-wrap:wrap; gap:6px; }
+    .zoom-btn { min-height:44px; padding:8px 12px; }
+    /* Taller */
+    .crafting-modal { padding:6px; }
+    .crafting-dialog { width:100%; max-width:none; height:calc(100dvh - 12px); max-height:none; }
+    .crafting-header { padding:12px; }
+    .crafting-title { font-size:1.05rem; }
+    .crafting-close-btn, .tree-close-btn { width:48px; height:48px; flex:0 0 auto; }
+    .crafting-body { flex-direction:column; overflow-y:auto; overflow-x:hidden; padding:10px; gap:10px; touch-action:pan-y; -webkit-overflow-scrolling:touch; }
+    .crafting-col, .materials-col, .recipes-col, .preview-col { width:100%; flex:0 0 auto; }
+    .materials-list, .recipes-list, .preview-card { overflow:visible; }
+    .recipe-card { min-height:56px; }
+    .craft-btn { min-height:54px; }
+    /* Árboles / clases */
+    .tree-modal { padding:6px; }
+    .tree-dialog { width:100%; height:calc(100dvh - 12px); }
+    .tree-header, .tree-subbar { padding:10px; flex-wrap:wrap; gap:8px; }
+    .tree-tabs-left, .knowledge-tabs, .class-selector-btns { flex-wrap:wrap; }
+    .tree-nav-btn, .sub-tab-btn, .class-badge-btn { min-height:44px; padding:8px 11px; font-size:.82rem; }
+    .tree-points-display { order:3; }
+    .tree-content-area { overflow:auto; touch-action:pan-x pan-y; -webkit-overflow-scrolling:touch; }
+    .tree-canvas-container { min-width:680px; min-height:520px; }
+    .tree-node { width:58px; height:58px; }
+    .tree-footer { padding:10px 12px calc(10px + env(safe-area-inset-bottom)); }
+    #global-tooltip { max-width:calc(100vw - 24px); }
+  }
+  @media (max-width: 820px) and (orientation: landscape) {
+    .canvas-3d-wrapper { height:220px; min-height:220px; }
+    #touch-joystick { width:108px; height:108px; bottom:calc(132px + env(safe-area-inset-bottom)); }
+    #touch-attack { bottom:calc(136px + env(safe-area-inset-bottom)); }
+    #touch-jump { bottom:calc(218px + env(safe-area-inset-bottom)); }
+  }
 </style>
 </head>
 <body>
@@ -1363,13 +1510,14 @@
       <div class="input-group">
         <label>Nombre del Superviviente</label>
         <input type="text" id="charName" placeholder="Escribe tu nombre..." autocomplete="off">
+        <div class="name-hint">Si lo dejas vacío, despertarás como <strong>Superviviente</strong>.</div>
       </div>
 
       <div class="custom-actions">
         <button type="button" onclick="randomizeCustom()">⚄ Azar del clan</button>
         <button type="button" onclick="resetCustom()">↺ Restablecer</button>
       </div>
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="sex">
         <label>Linaje / Sexo</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('sex', -1)">◄</button>
@@ -1379,7 +1527,7 @@
         <div class="opt-grid cols2" id="grid-sex" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="body">
         <label>Complexión Corporal</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('body', -1)">◄</button>
@@ -1389,7 +1537,7 @@
         <div class="opt-grid" id="grid-body" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="face">
         <label>Estructura Facial</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('face', -1)">◄</button>
@@ -1399,7 +1547,7 @@
         <div class="opt-grid" id="grid-face" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="skin">
         <label>Tono de Piel</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('skin', -1)">◄</button>
@@ -1412,7 +1560,7 @@
         <div class="opt-grid" id="grid-skin" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="eye">
         <label>Color de Ojos</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('eye', -1)">◄</button>
@@ -1425,7 +1573,7 @@
         <div class="opt-grid" id="grid-eye" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="hairStyle">
         <label>Peinado Prehistórico</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('hairStyle', -1)">◄</button>
@@ -1435,7 +1583,7 @@
         <div class="opt-grid" id="grid-hairStyle" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="hairColor">
         <label>Color de Pelo</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('hairColor', -1)">◄</button>
@@ -1448,7 +1596,7 @@
         <div class="opt-grid" id="grid-hairColor" role="listbox" aria-label="Opciones"></div>
       </div>
 
-      <div class="input-group">
+      <div class="input-group" data-custom-cat="tattoo">
         <label>Pintura Ritual / Tatuaje</label>
         <div class="selector-row">
           <button class="selector-btn" onclick="cycleOption('tattoo', -1)">◄</button>
@@ -1463,11 +1611,13 @@
     <div class="char-col char-col-3d">
       <div class="viewport-title">Superviviente en Vivo</div>
       <div class="canvas-3d-wrapper">
-        <canvas id="charPreviewCanvas"></canvas><canvas id="charAnimePreview" width="340" height="376" aria-label="Vista previa del superviviente"></canvas>
+        <canvas id="charPreviewCanvas" aria-label="Modelo 3D del superviviente"></canvas>
+        <div class="char-zoom-label" id="charZoomLabel">Vista general</div>
         <div class="viewport-controls">
           <button class="view-rotate-btn" onclick="rotateChar3D(-0.4)">⟲</button>
           <button class="view-rotate-btn" id="btn-toggle-spin" onclick="toggleCharSpin()">⏸ Pausa</button>
           <button class="view-rotate-btn" onclick="rotateChar3D(0.4)">⟳</button>
+          <button class="view-rotate-btn" onclick="focusChar3D('general')">Vista general</button>
         </div>
       </div>
       <div class="class-strip" aria-label="Clases del Hemisferio Marcial">
@@ -1481,12 +1631,12 @@
     </div>
 
     <!-- Columna 3: Biología y Atributos -->
-    <div class="char-col" style="justify-content: space-between;">
+    <div class="char-col char-col-attrs" style="justify-content: space-between;">
       <div>
         <div class="points-banner">Puntos Libres: <span id="ui-points">5</span></div>
         <div id="ui-attrs"></div>
       </div>
-      <button id="btn-crear" class="btn" style="width: 100%; margin-top: 15px;" onclick="finishCreation()" disabled>Despertar</button>
+      <button id="btn-crear" class="btn" type="button" style="width: 100%; margin-top: 15px;" onclick="finishCreation()">Despertar</button>
     </div>
   </div>
 </div>
@@ -1626,6 +1776,24 @@
     </div>
   </div>
 
+
+  <div id="touch-controls" aria-label="Controles táctiles">
+    <button id="touch-pause-btn" type="button" aria-label="Pausa y menú" onclick="toggleTouchPause()">❚❚</button>
+    <div id="touch-joystick" aria-label="Joystick de movimiento"><div id="touch-knob"></div></div>
+    <button id="touch-jump" class="touch-action-btn" type="button">Saltar</button>
+    <button id="touch-interact" class="touch-action-btn" type="button">Usar</button>
+    <button id="touch-attack" class="touch-action-btn" type="button">Atacar</button>
+  </div>
+  <div id="touch-pause-overlay" role="dialog" aria-label="Pausa">
+    <div class="touch-pause-card">
+      <h2>Pausa</h2>
+      <button type="button" onclick="toggleTouchPause()">Reanudar</button>
+      <button type="button" onclick="toggleTouchPause(); toggleInventory()">Ficha</button>
+      <button type="button" onclick="toggleTouchPause(); toggleMap()">Mapa</button>
+      <button type="button" onclick="toggleTouchPause(); TransformTable.toggleUI()">Taller</button>
+    </div>
+  </div>
+
   <div id="ui-bottom">
     <div style="position: relative; display: flex; justify-content: center;"><div class="orb-container"><div class="orb-liquid health-liquid" id="hud-hp"></div></div><div class="orb-label">Salud</div></div>
     
@@ -1633,12 +1801,12 @@
       <!-- BARRA DE ACCIONES (12 ESPACIOS) -->
       <div id="action-bar-container" class="action-bar-grid"></div>
 
-      <div style="color: var(--text-muted); font-size: 0.72rem; text-align:center;">
+      <div class="hud-keys-hint">
         [1-5] MANO PPAL | [6-8] MANO SEC | [F1-F4] CLASE | [CLICK IZQ] ATAQUE BÁSICO | [CLICK DER] RECOGER / TALLER
       </div>
-      <div style="display: flex; gap:10px;">
-        <button class="inv-btn-hud" onclick="toggleInventory()">Ficha [I]</button>
-        <button class="inv-btn-hud" onclick="toggleMap()">Mapa [M]</button>
+      <div class="hud-menu-row">
+        <button class="inv-btn-hud" onclick="toggleInventory()">Ficha</button>
+        <button class="inv-btn-hud" onclick="toggleMap()">Mapa</button>
         <button class="inv-btn-hud" onclick="TransformTable.toggleUI()" style="border-color: #c49a5b; color: #ebd3be;">Taller <svg class="pictogram" viewBox="0 0 64 64" fill="none" stroke="#c98a3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 22c10-8 24-10 36-4l-4 10c-8-4-18-3-26 3z"/><path d="M30 28 L18 56"/></svg></button>
       </div>
     </div>
@@ -1770,7 +1938,7 @@ let STATE = {
   hairColorIdx: 1, // Castaño Oscuro
   tattooIdx: 0, // Piel Limpia
   name: "", 
-  invOpen: false, mapOpen: false, mapZoom: 2
+  invOpen: false, mapOpen: false, mapZoom: 2, paused: false
 };
 let WORLD_ITEMS = [];
 let draggedData = null;
@@ -2051,6 +2219,111 @@ function updateUIStates() {
   document.getElementById('world-map-panel').classList.toggle('active', STATE.mapOpen);
   document.getElementById('minimap-container').style.display = (!inCave && !STATE.mapOpen && !STATE.invOpen) ? 'block' : 'none';
 }
+// ===== Controles táctiles: joystick + acciones reales del motor =====
+const touchMove = { x: 0, y: 0, active: false };
+window.touchMove = touchMove;
+function toggleTouchPause(force) {
+  STATE.paused = typeof force === 'boolean' ? force : !STATE.paused;
+  const overlay = document.getElementById('touch-pause-overlay');
+  if (overlay) overlay.classList.toggle('active', STATE.paused);
+  if (STATE.paused) { touchMove.x = 0; touchMove.y = 0; touchMove.active = false; resetTouchKnob(); }
+}
+function resetTouchKnob() {
+  const knob = document.getElementById('touch-knob');
+  if (knob) knob.style.transform = 'translate(0px, 0px)';
+}
+function touchAttack() {
+  if (STATE.paused || STATE.invOpen || STATE.mapOpen) return;
+  const rect = canvas.getBoundingClientRect();
+  const reach = Math.min(rect.width, rect.height) * 0.28;
+  handlePlayerAttack({
+    clientX: rect.left + rect.width / 2 + Math.cos(player.angle) * reach,
+    clientY: rect.top + rect.height / 2 - 50 + Math.sin(player.angle) * reach
+  });
+}
+function touchJump() {
+  if (STATE.paused || STATE.invOpen || STATE.mapOpen) return;
+  if (player.z === 0) player.vz = JUMP_FORCE;
+}
+function touchInteract() {
+  if (STATE.paused || STATE.invOpen || STATE.mapOpen) return;
+  // Gran Ancestro
+  if (inCave && Math.hypot(player.worldX - 4.4, player.worldY - 3.4) < 2.8) {
+    showNotification('El Gran Ancestro: «Buscas la vida que no se apaga, como Gilgamesh.»');
+    return;
+  }
+  // Mesa de transformaciones
+  if (inCave && typeof TransformTable !== 'undefined' &&
+      Math.hypot(player.worldX - TransformTable.worldX, player.worldY - TransformTable.worldY) <= 4.0) {
+    TransformTable.openUI();
+    return;
+  }
+  // Animal abatido cercano: faenar
+  if (!inCave && typeof FAUNA !== 'undefined') {
+    let best = -1, bestDist = 3.4;
+    FAUNA.forEach((animal, i) => {
+      if (animal.state !== 'dead') return;
+      const d = Math.hypot(animal.worldX - player.worldX, animal.worldY - player.worldY);
+      if (d < bestDist) { bestDist = d; best = i; }
+    });
+    if (best >= 0) { harvestAnimal(FAUNA[best], best, width / 2, height / 2 - 50); return; }
+  }
+  // Objeto cercano: recoger
+  let bestItem = -1, bestItemDist = 2.4;
+  WORLD_ITEMS.forEach((item, i) => {
+    if (item.inCave !== inCave) return;
+    const d = Math.hypot(item.worldX - player.worldX, item.worldY - player.worldY);
+    if (d < bestItemDist) { bestItemDist = d; bestItem = i; }
+  });
+  if (bestItem >= 0) {
+    const item = WORLD_ITEMS[bestItem];
+    if (addItemToBackpack(item)) {
+      WORLD_ITEMS.splice(bestItem, 1);
+      calculatePlayerStats(); updateInventoryUI();
+      showNotification('Objeto recogido: ' + item.name + (item.count > 1 ? ' (x' + item.count + ')' : ''));
+    } else showNotification('Mochila llena.');
+    return;
+  }
+  showNotification(inCave ? 'Acércate al Ancestro, a la mesa o a un objeto y pulsa Usar.' : 'Nada que usar aquí. Acércate a un objeto o a una presa abatida.');
+}
+(function initTouchControls() {
+  const joy = document.getElementById('touch-joystick');
+  const knob = document.getElementById('touch-knob');
+  if (!joy || !knob) return;
+  let joyPointer = null;
+  const setFromEvent = (e) => {
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = r.width * 0.36;
+    const len = Math.hypot(dx, dy);
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    knob.style.transform = `translate(${dx}px, ${dy}px)`;
+    const dead = 7;
+    touchMove.x = Math.abs(dx) < dead ? 0 : dx / max;
+    touchMove.y = Math.abs(dy) < dead ? 0 : dy / max;
+    touchMove.active = touchMove.x !== 0 || touchMove.y !== 0;
+  };
+  joy.addEventListener('pointerdown', e => {
+    joyPointer = e.pointerId;
+    try { joy.setPointerCapture(e.pointerId); } catch (_) {}
+    setFromEvent(e); e.preventDefault();
+  });
+  joy.addEventListener('pointermove', e => { if (e.pointerId === joyPointer) { setFromEvent(e); e.preventDefault(); } });
+  const endJoy = e => {
+    if (e.pointerId !== joyPointer) return;
+    joyPointer = null; touchMove.x = 0; touchMove.y = 0; touchMove.active = false; resetTouchKnob();
+  };
+  joy.addEventListener('pointerup', endJoy);
+  joy.addEventListener('pointercancel', endJoy);
+  const bind = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
+  };
+  bind('touch-attack', touchAttack);
+  bind('touch-interact', touchInteract);
+  bind('touch-jump', touchJump);
+})();
 function setMapZoom(level, btnId) { STATE.mapZoom = level; document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active')); document.getElementById(btnId).classList.add('active'); renderWorldMap(); }
 
 // --- CREACIÓN Y FLUJO PANTALLAS ---
@@ -2061,7 +2334,10 @@ function goToScreen(id) {
   if(id === 'screen-char') {
     buildCustomGrids();
     updateCharSummary();
+    checkForm();
     if (window.initChar3D) window.initChar3D();
+    if (window.focusChar3D) window.focusChar3D('general');
+    const sc = document.getElementById('screen-char'); if (sc) sc.scrollTop = 0;
   }
   if(id === 'screen-game') initGame();
 }
@@ -2173,6 +2449,7 @@ function setCustomOption(cat, i) {
   STATE[cfg.idx] = i;
   syncCustomUI(); updateCharSummary();
   if (window.updateChar3D) window.updateChar3D();
+  if (window.focusChar3D) window.focusChar3D(cat);
 }
 function syncCustomUI() {
   const lbl = (id, txt) => { const e = document.getElementById(id); if (e) e.innerText = txt; };
@@ -2192,89 +2469,21 @@ function syncCustomUI() {
     const grid = document.getElementById('grid-' + cat); if (!grid) return;
     [...grid.children].forEach((cell, i) => cell.classList.toggle('selected', i === STATE[CUSTOM_CATS[cat].idx]));
   });
-  drawCharPreview();
+  if (window.updateChar3D) window.updateChar3D();
 }
 function randomizeCustom() {
   Object.values(CUSTOM_CATS).forEach(cfg => { STATE[cfg.idx] = Math.floor(Math.random() * cfg.opts().length); });
   buildCustomGrids(); updateCharSummary();
   if (window.updateChar3D) window.updateChar3D();
+  if (window.focusChar3D) window.focusChar3D('general');
 }
 function resetCustom() {
   Object.assign(STATE, { sexIdx:0, bodyIdx:0, faceIdx:0, skinIdx:3, eyeIdx:1, hairStyleIdx:1, hairColorIdx:1, tattooIdx:0 });
   buildCustomGrids(); updateCharSummary();
   if (window.updateChar3D) window.updateChar3D();
+  if (window.focusChar3D) window.focusChar3D('general');
 }
-// Preview grande: retrato pictórico procedural que refleja las 10×7 elecciones.
-const charPreviewImg = new Image();
-charPreviewImg.src = './public/assets/anime/jugador-idle.svg';
-charPreviewImg.onload = () => drawCharPreview();
-function drawCharPreview() {
-  const cv = document.getElementById('charAnimePreview'); if (!cv) return;
-  const c = cv.getContext('2d'); const W = cv.width, H = cv.height;
-  c.clearRect(0, 0, W, H);
-  const skin = SKIN_TONES[STATE.skinIdx].hex, hair = HAIR_COLORS[STATE.hairColorIdx].hex;
-  const eye = EYE_COLORS[STATE.eyeIdx].hex, tat = TATTOOS[STATE.tattooIdx];
-  const body = BODY_TYPES[STATE.bodyIdx], face = FACE_SHAPES[STATE.faceIdx];
-  const female = STATE.sexIdx === 1;
-  // halo de hoguera
-  const bg = c.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#241a12'); bg.addColorStop(0.65, '#17110c'); bg.addColorStop(1, '#0e0b08');
-  c.fillStyle = bg; c.fillRect(0, 0, W, H);
-  const g = c.createRadialGradient(W/2, H*0.45, 20, W/2, H*0.45, 190);
-  g.addColorStop(0, 'rgba(217,108,63,.34)'); g.addColorStop(1, 'rgba(217,108,63,0)');
-  c.fillStyle = g; c.fillRect(0, 0, W, H);
-  c.fillStyle = 'rgba(0,0,0,.45)'; c.beginPath(); c.ellipse(W/2, H-16, 86, 15, 0, 0, Math.PI*2); c.fill();
-  // sprite genérico escalado por complexión (sin rostro del usuario)
-  if (charPreviewImg.complete && charPreviewImg.naturalWidth) {
-    const h = 330, w = h * charPreviewImg.naturalWidth / charPreviewImg.naturalHeight * (0.82 + body.torsoScale[0] * 0.22);
-    c.save();
-    c.filter = `brightness(${0.82 + STATE.skinIdx * 0.035}) saturate(${1.05 - STATE.skinIdx * 0.03})`;
-    c.drawImage(charPreviewImg, W/2 - w/2, H - h - 8, w, h);
-    c.restore();
-  }
-  // cabeza pictórica con forma/ojos/peinado/tatuaje elegidos
-  const hx = W - 52, hy = 58, rx = 23 * face.scale[0], ry = 29 * face.scale[2];
-  c.save(); c.fillStyle = 'rgba(20,14,10,.88)'; c.strokeStyle = '#c98a3d'; c.lineWidth = 2;
-  c.beginPath(); c.arc(hx, hy + 5, 41, 0, Math.PI*2); c.fill(); c.stroke(); c.restore();
-  c.save();
-  c.fillStyle = skin; c.strokeStyle = 'rgba(36,24,16,.85)'; c.lineWidth = 2;
-  c.beginPath(); c.ellipse(hx, hy, rx, ry, 0, 0, Math.PI*2); c.fill(); c.stroke();
-  // pelo según estilo
-  c.fillStyle = hair; c.strokeStyle = hair;
-  const style = HAIR_STYLES[STATE.hairStyleIdx].id;
-  c.beginPath(); c.ellipse(hx, hy - ry*0.55, rx*1.04, ry*0.52, 0, Math.PI, Math.PI*2); c.fill();
-  if (style === 'wild' || style === 'messy_medium' || style === 'beaded' || style === 'banded' || female) {
-    c.beginPath();
-    c.moveTo(hx-rx, hy-ry*0.4); c.lineTo(hx-rx-9, hy+ry*(female?1.5:0.9)); c.lineTo(hx-rx+7, hy+ry*0.55);
-    c.lineTo(hx+rx-7, hy+ry*0.55); c.lineTo(hx+rx+9, hy+ry*(female?1.5:0.9)); c.lineTo(hx+rx, hy-ry*0.4);
-    c.quadraticCurveTo(hx, hy-ry*1.25, hx-rx, hy-ry*0.4); c.fill();
-    c.fillStyle = skin; c.beginPath(); c.ellipse(hx, hy+3, rx*0.82, ry*0.86, 0, 0, Math.PI*2); c.fill();
-  }
-  if (style === 'topknot') { c.beginPath(); c.arc(hx, hy-ry-8, 11, 0, Math.PI*2); c.fill(); }
-  if (style === 'mohawk') { c.beginPath(); c.moveTo(hx-7, hy-ry*0.7); c.lineTo(hx, hy-ry-24); c.lineTo(hx+8, hy-ry*0.7); c.closePath(); c.fill(); }
-  if (style === 'ponytail' || style === 'braid') { c.lineWidth = 9; c.beginPath(); c.moveTo(hx+rx*0.8, hy-ry*0.6); c.quadraticCurveTo(hx+rx+22, hy+20, hx+rx+8, hy+86); c.stroke(); }
-  if (style === 'dreads') { c.lineWidth = 6; [-0.85,-0.45,0.45,0.85].forEach(k => { c.beginPath(); c.moveTo(hx+rx*k, hy-ry*0.5); c.lineTo(hx+rx*k*1.15, hy+ry*1.25); c.stroke(); }); }
-  if (style === 'banded') { c.fillStyle = '#b84226'; c.fillRect(hx-rx, hy-ry*0.72, rx*2, 7); }
-  if (style === 'beaded') { c.fillStyle = '#c98a3d'; c.beginPath(); c.arc(hx-rx-4, hy+16, 4, 0, Math.PI*2); c.arc(hx+rx+4, hy+16, 4, 0, Math.PI*2); c.fill(); }
-  // ojos, cejas, nariz, boca, barba (hombre)
-  c.fillStyle = eye;
-  c.beginPath(); c.ellipse(hx-rx*0.36, hy, 4.6, 3.2, 0, 0, Math.PI*2); c.ellipse(hx+rx*0.36, hy, 4.6, 3.2, 0, 0, Math.PI*2); c.fill();
-  c.strokeStyle = hair; c.lineWidth = 3;
-  c.beginPath(); c.moveTo(hx-rx*0.55, hy-11); c.lineTo(hx-rx*0.18, hy-13); c.moveTo(hx+rx*0.18, hy-13); c.lineTo(hx+rx*0.55, hy-11); c.stroke();
-  c.strokeStyle = 'rgba(90,55,35,.8)'; c.lineWidth = 2;
-  c.beginPath(); c.moveTo(hx, hy+2); c.lineTo(hx-3, hy+13); c.lineTo(hx+3, hy+14); c.stroke();
-  c.beginPath(); c.moveTo(hx-9, hy+24); c.quadraticCurveTo(hx, hy+28, hx+9, hy+24); c.stroke();
-  if (!female) { c.fillStyle = hair; c.globalAlpha = .88; c.beginPath(); c.ellipse(hx, hy+ry*0.72, rx*0.72, ry*0.34, 0, 0, Math.PI); c.fill(); c.globalAlpha = 1; }
-  // pintura ritual
-  if (tat.color !== 'transparent') {
-    c.strokeStyle = tat.color; c.lineWidth = 3.4;
-    c.beginPath(); c.moveTo(hx-rx*0.8, hy-18); c.quadraticCurveTo(hx, hy-27, hx+rx*0.8, hy-18); c.stroke();
-    c.beginPath(); c.arc(hx, hy+34, 6 + (STATE.tattooIdx % 4), 0, Math.PI*2); c.stroke();
-    c.beginPath(); c.moveTo(hx-rx*0.75, hy+12); c.lineTo(hx-rx*0.45, hy+20); c.moveTo(hx+rx*0.75, hy+12); c.lineTo(hx+rx*0.45, hy+20); c.stroke();
-  }
-  c.restore();
-}
-
+// El protagonista de la creación es el modelo 3D (módulo Three.js al final): sin foto fija superpuesta.
 function cycleOption(t, d) {
   if (t === 'sex') {
     STATE.sexIdx = (STATE.sexIdx + d + STATE.sexOpts.length) % STATE.sexOpts.length;
@@ -2307,12 +2516,19 @@ function cycleOption(t, d) {
   syncCustomUI();
   updateCharSummary();
   if (window.updateChar3D) window.updateChar3D();
+  if (window.focusChar3D) window.focusChar3D(t);
 }
+document.querySelectorAll('[data-custom-cat]').forEach(group => {
+  group.addEventListener('pointerdown', () => { if (window.focusChar3D) window.focusChar3D(group.dataset.customCat); });
+});
 function renderStats() { document.getElementById('ui-points').innerText=STATE.freePoints; const c=document.getElementById('ui-attrs'); c.innerHTML=""; let b=BIOMES[STATE.biome].stats; ATTR_NAMES.forEach((a,i)=>{c.innerHTML+=`<div class="attr-row"><span>${ATTR_LABELS[i]}</span><div class="attr-controls"><button class="attr-btn" onclick="modStat('${a}',-1)" ${STATE.assigned[a]<=0?'disabled':''}>-</button><div class="attr-val">${b[a]+STATE.assigned[a]}</div><button class="attr-btn" onclick="modStat('${a}',1)" ${STATE.freePoints<=0?'disabled':''}>+</button></div></div>`;}); checkForm(); }
 function modStat(a, d) { if(d>0 && STATE.freePoints>0){STATE.assigned[a]++; STATE.freePoints--;} else if(d<0 && STATE.assigned[a]>0){STATE.assigned[a]--; STATE.freePoints++;} renderStats(); }
-document.getElementById('charName').addEventListener('input', checkForm); function checkForm() { STATE.name=document.getElementById('charName').value.trim(); document.getElementById('btn-crear').disabled=STATE.name.length<3; }
-function finishCreation() { 
+document.getElementById('charName').addEventListener('input', checkForm); function checkForm() { STATE.name=document.getElementById('charName').value.trim(); const b=document.getElementById('btn-crear'); if (b) b.disabled=false; }
+function finishCreation() {
   clearTimeout(cinTimer);
+  const nameInput = document.getElementById('charName');
+  STATE.name = (nameInput && nameInput.value.trim()) || 'Superviviente';
+  if (nameInput && !nameInput.value.trim()) nameInput.value = STATE.name;
   STATE.gear = JSON.parse(JSON.stringify(BIOMES[STATE.biome].gear)); 
   goToScreen('screen-outro');
   playCinematic([BIOMES[STATE.biome].text], 'outro-msg', () => triggerLoading('screen-game', 'Cargando: Abrigo Rocoso')); 
@@ -4463,6 +4679,12 @@ function handlePlayerDefeat() {
   }, 1200);
 }
 
+document.addEventListener('DOMContentLoaded', () => {
+  const gc = document.getElementById('gameCanvas');
+  if (gc) gc.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') { e.preventDefault(); handleCanvasMouseDown({ button: 0, clientX: e.clientX, clientY: e.clientY }); }
+  }, { passive: false });
+});
 function handleCanvasMouseDown(e) {
   if (e.button === 0) {
     // Si estamos en la cueva, comprobar si se hizo click sobre la Mesa de Transformaciones
@@ -4663,8 +4885,17 @@ function initGame() {
   }
 
   ensureExteriorFauna();
-  function resize() { width = window.innerWidth; height = window.innerHeight; canvas.width = width; canvas.height = height; }
-  window.addEventListener('resize', resize); resize();
+  function resize() {
+    width = window.innerWidth; height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, width <= 820 ? 1.6 : 2);
+    canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
+    canvas.style.width = width + 'px'; canvas.style.height = height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 80));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+  resize();
   requestAnimationFrame(gameLoop);
 }
 
@@ -5090,12 +5321,13 @@ function gameLoop(time) {
   }
 
   // Actualización autónoma de fauna en el exterior
-  if (!inCave && typeof updateFauna === 'function') {
+  if (!STATE.paused && !inCave && typeof updateFauna === 'function') {
     updateFauna(1 / 60, time);
   }
 
-  if (!STATE.invOpen && !STATE.mapOpen) {
+  if (!STATE.paused && !STATE.invOpen && !STATE.mapOpen) {
     let dx = 0, dy = 0;
+    if (touchMove.active) { dx = touchMove.x + touchMove.y; dy = touchMove.y - touchMove.x; }
     if (keys['w'] || keys['arrowup'])    { dx -= 1; dy -= 1; }
     if (keys['s'] || keys['arrowdown'])  { dx += 1; dy += 1; }
     if (keys['a'] || keys['arrowleft'])  { dx -= 1; dy += 1; }
@@ -5108,11 +5340,12 @@ function gameLoop(time) {
       let screenDy = (dx + dy);
       player.angle = Math.atan2(screenDy, screenDx);
       let length = Math.sqrt(dx * dx + dy * dy);
+      const inputMag = touchMove.active ? Math.min(1, Math.hypot(touchMove.x, touchMove.y)) : 1;
       let speedModBuff = (player.speedBoostTimer && player.speedBoostTimer > 0) ? 1.35 : 1.0;
       if (player.speedBoostTimer > 0) player.speedBoostTimer = Math.max(0, player.speedBoostTimer - (1 / 60));
 
       if (inCave) {
-        let step = (player.speed * speedModBuff / 10);
+        let step = (player.speed * speedModBuff * inputMag / 10);
         let moveX = (dx / length) * step;
         let moveY = (dy / length) * step;
         let nextX = player.worldX + moveX;
@@ -5129,7 +5362,7 @@ function gameLoop(time) {
         player.worldY = Math.max(0.5, Math.min(9.5, nextY));
       } else {
         let currTile = getProceduralTile(Math.floor(player.worldX), Math.floor(player.worldY));
-        let step = (player.speed * speedModBuff * (currTile.speedMod || 1.0) / 10);
+        let step = (player.speed * speedModBuff * inputMag * (currTile.speedMod || 1.0) / 10);
         let moveX = (dx / length) * step;
         let moveY = (dy / length) * step;
         let nextX = player.worldX + moveX;
@@ -5573,7 +5806,10 @@ function gameLoop(time) {
   }
 
   if (inCave) {
-    const darkOverlay = document.createElement('canvas'); darkOverlay.width = width; darkOverlay.height = height; const dCtx = darkOverlay.getContext('2d');
+    if (!window.__darkOverlay) window.__darkOverlay = document.createElement('canvas');
+    const darkOverlay = window.__darkOverlay;
+    if (darkOverlay.width !== width || darkOverlay.height !== height) { darkOverlay.width = width; darkOverlay.height = height; }
+    const dCtx = darkOverlay.getContext('2d'); dCtx.setTransform(1,0,0,1,0,0); dCtx.clearRect(0,0,width,height);
     dCtx.fillStyle = 'rgba(4, 3, 2, 0.97)'; dCtx.fillRect(0, 0, width, height);
     dCtx.globalCompositeOperation = 'destination-out';
     const playerLight = 150 + Math.sin(time * 0.015) * 8; let visualY = cy - player.z;
@@ -5614,9 +5850,9 @@ function gameLoop(time) {
     if (Math.hypot(player.worldX - 4.4, player.worldY - 3.4) < 2.6) {
       const lines = ['«Buscas la vida que no se apaga, como Gilgamesh.»', '«Primero aprende a leer la piedra, el río y la hierba.»'];
       ctx.font = '12px Georgia, serif';
-      const bw = 330;
+      const bw = Math.min(330, width - 24);
       ctx.fillStyle = 'rgba(18,13,9,0.92)'; ctx.strokeStyle = '#c98a3d'; ctx.lineWidth = 1.2;
-      ctx.beginPath(); ctx.roundRect(ancX2 - bw/2, ancY2 - 158, bw, 44, 9); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(Math.max(12, Math.min(width - bw - 12, ancX2 - bw/2)), ancY2 - 158, bw, 44, 9); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#ebd3be';
       ctx.fillText(lines[0], ancX2, ancY2 - 140);
       ctx.fillText(lines[1], ancX2, ancY2 - 122);
@@ -5717,156 +5953,352 @@ let charScene, charCamera, charRenderer, charModelGroup, pedestalMesh;
 let isSpinning = true;
 let isDragging = false, prevX = 0;
 let charInitialized = false;
-let rotAngle = 0;
-let baseModel = null;
+let rotAngle = 0, desiredRot = 0, rotLocked = false;
+let baseModel = null, customGroup = null;
 let animFrameId = null;
+let currentView = 'general';
+const camTarget = new THREE.Vector3(0, 0.92, 0);
+const desiredCamPos = new THREE.Vector3(0, 1.05, 3.25);
+const desiredCamTarget = new THREE.Vector3(0, 0.92, 0);
+
+const CHAR_VIEWS = {
+  general:   { label: 'Vista general',      pos: [0, 1.05, 3.25], target: [0, 0.92, 0],    spin: true,  rot: null },
+  sex:       { label: 'Linaje',             pos: [0, 1.02, 3.55], target: [0, 0.92, 0],    spin: true,  rot: null },
+  body:      { label: 'Complexión',         pos: [0, 1.00, 3.65], target: [0, 0.90, 0],    spin: true,  rot: null },
+  face:      { label: 'Rostro',             pos: [0, 1.63, 1.02], target: [0, 1.60, 0],    spin: false, rot: 0 },
+  skin:      { label: 'Tono de piel',       pos: [0.18, 1.58, 1.22], target: [0, 1.52, 0], spin: false, rot: 0.18 },
+  eye:       { label: 'Ojos',               pos: [0, 1.66, 0.82], target: [0, 1.63, 0],    spin: false, rot: 0 },
+  hairStyle: { label: 'Peinado',            pos: [0.48, 1.82, 1.18], target: [0, 1.66, 0], spin: false, rot: 0.38 },
+  hairColor: { label: 'Color de pelo',      pos: [0.48, 1.82, 1.18], target: [0, 1.66, 0], spin: false, rot: 0.38 },
+  tattoo:    { label: 'Pintura ritual',     pos: [0, 1.34, 1.42], target: [0, 1.28, 0],    spin: false, rot: 0 }
+};
+
+function syncSpinBtn() {
+  const btn = document.getElementById('btn-toggle-spin');
+  if (btn) btn.innerText = isSpinning ? '⏸ Pausa' : '▶ Girar';
+}
+function nearestAngle(current, target) {
+  const twoPi = Math.PI * 2;
+  return target + Math.round((current - target) / twoPi) * twoPi;
+}
+function applyViewDistance() {
+  const view = CHAR_VIEWS[currentView] || CHAR_VIEWS.general;
+  const aspect = charCamera ? charCamera.aspect : 1;
+  const factor = aspect < 1 ? 1 + (1 - aspect) * 0.55 : 1;
+  desiredCamPos.set(view.pos[0], view.pos[1], view.pos[2] * factor);
+  desiredCamTarget.set(view.target[0], view.target[1], view.target[2]);
+}
+function focusChar3D(cat) {
+  const view = CHAR_VIEWS[cat] || CHAR_VIEWS.general;
+  currentView = CHAR_VIEWS[cat] ? cat : 'general';
+  applyViewDistance();
+  isSpinning = !!view.spin;
+  rotLocked = view.rot !== null && view.rot !== undefined;
+  if (rotLocked) desiredRot = nearestAngle(rotAngle, view.rot);
+  const label = document.getElementById('charZoomLabel');
+  if (label) label.innerText = view.label;
+  syncSpinBtn();
+  window.__char3DState = { view: currentView, spinning: isSpinning, rotAngle, desiredRot };
+}
+function resizeChar3D() {
+  const canvas = document.getElementById('charPreviewCanvas');
+  if (!canvas || !charRenderer || !charCamera) return;
+  const wrapper = canvas.parentElement;
+  const w = wrapper.clientWidth || 380;
+  const h = wrapper.clientHeight || 420;
+  charCamera.aspect = w / h;
+  charCamera.updateProjectionMatrix();
+  charRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  charRenderer.setSize(w, h, false);
+  applyViewDistance();
+}
 
 function initChar3D() {
   const canvas = document.getElementById('charPreviewCanvas');
   if (!canvas) return;
+  if (charInitialized) { resizeChar3D(); updateChar3D(); return; }
+
   const wrapper = canvas.parentElement;
   const w = wrapper.clientWidth || 380;
-  const h = wrapper.clientHeight || 480;
+  const h = wrapper.clientHeight || 420;
+  charScene = new THREE.Scene();
+  charScene.background = null;
+  charCamera = new THREE.PerspectiveCamera(38, w / h, 0.1, 50);
+  charCamera.position.copy(desiredCamPos);
+  charCamera.lookAt(camTarget);
 
-  if (!charInitialized) {
-    charScene = new THREE.Scene();
-    charScene.background = null;
+  charRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  charRenderer.shadowMap.enabled = true;
+  charRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-    charCamera = new THREE.PerspectiveCamera(38, w / h, 0.1, 50);
-    charCamera.position.set(0, 1.05, 3.1);
+  const pedestal = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.75, 0.85, 0.16, 24),
+    new THREE.MeshStandardMaterial({ color: 0x241e17, roughness: 0.95, metalness: 0.05 })
+  );
+  pedestalMesh = pedestal;
+  pedestal.position.y = -0.08;
+  pedestal.receiveShadow = true;
+  charScene.add(pedestal);
 
-    charRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    charRenderer.setPixelRatio(window.devicePixelRatio);
-    charRenderer.setSize(w, h, false);
-    charRenderer.shadowMap.enabled = true;
-    charRenderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  charScene.add(new THREE.HemisphereLight(0xffeedd, 0x1a140f, 1.05));
+  const sun = new THREE.DirectionalLight(0xffecd0, 1.9);
+  sun.position.set(2, 4, 3);
+  sun.castShadow = true;
+  charScene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffd9b0, 0.55);
+  fill.position.set(-2.5, 2, 2.5);
+  charScene.add(fill);
+  const torch = new THREE.PointLight(0xff7722, 2.4, 6);
+  window.__campfireLight = torch;
+  torch.position.set(-1.2, 0.6, 1.2);
+  charScene.add(torch);
 
-    // Pedestal kárstico
-    const pedGeo = new THREE.CylinderGeometry(0.75, 0.85, 0.16, 18);
-    const pedMat = new THREE.MeshStandardMaterial({ color: 0x241e17, roughness: 0.95, metalness: 0.05 });
-    pedestalMesh = new THREE.Mesh(pedGeo, pedMat);
-    pedestalMesh.position.y = -0.08;
-    pedestalMesh.receiveShadow = true;
-    charScene.add(pedestalMesh);
+  charModelGroup = new THREE.Group();
+  charScene.add(charModelGroup);
 
-    // Luces de estudio prehistórico
-    const hemi = new THREE.HemisphereLight(0xffeedd, 0x1a140f, 0.9);
-    charScene.add(hemi);
+  canvas.addEventListener('pointerdown', (e) => {
+    isDragging = true;
+    prevX = e.clientX;
+    isSpinning = false;
+    rotLocked = false;
+    syncSpinBtn();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isDragging) return;
+    const delta = e.clientX - prevX;
+    prevX = e.clientX;
+    rotAngle += delta * 0.015;
+    desiredRot = rotAngle;
+  });
+  const endDrag = () => { isDragging = false; };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+  window.addEventListener('resize', resizeChar3D);
+  if (window.ResizeObserver) new ResizeObserver(resizeChar3D).observe(wrapper);
 
-    const sun = new THREE.DirectionalLight(0xffecd0, 1.6);
-    sun.position.set(2, 4, 3);
-    sun.castShadow = true;
-    charScene.add(sun);
-
-    const torch = new THREE.PointLight(0xff7722, 2.4, 6); window.__campfireLight = torch;
-    torch.position.set(-1.2, 0.6, 1.2);
-    charScene.add(torch);
-
-    charModelGroup = new THREE.Group();
-    charScene.add(charModelGroup);
-
-    // Interacción ratón / táctil
-    canvas.addEventListener('mousedown', (e) => {
-      isDragging = true;
-      prevX = e.clientX;
-      isSpinning = false;
-      const spinBtn = document.getElementById('btn-toggle-spin');
-      if (spinBtn) spinBtn.innerText = "▶ Girar";
-    });
-    window.addEventListener('mouseup', () => { isDragging = false; });
-    window.addEventListener('mousemove', (e) => {
-      if (!isDragging) return;
-      const delta = e.clientX - prevX;
-      prevX = e.clientX;
-      rotAngle += delta * 0.015;
-    });
-
-    canvas.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) {
-        isDragging = true;
-        prevX = e.touches[0].clientX;
-        isSpinning = false;
+  const loader = new GLTFLoader();
+  loader.load('./public/assets/models/characters/base_humanoid.gltf', (gltf) => {
+    baseModel = gltf.scene;
+    baseModel.traverse((node) => {
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+        if (node.material) node.material = node.material.clone();
       }
     });
-    canvas.addEventListener('touchend', () => { isDragging = false; });
-    canvas.addEventListener('touchmove', (e) => {
-      if (!isDragging || e.touches.length !== 1) return;
-      const delta = e.touches[0].clientX - prevX;
-      prevX = e.touches[0].clientX;
-      rotAngle += delta * 0.015;
-    });
-
-    // Carga de base_humanoid.gltf
-    const loader = new GLTFLoader();
-    loader.load('./public/assets/models/characters/base_humanoid.gltf', (gltf) => {
-      baseModel = gltf.scene;
-      baseModel.traverse((node) => {
-        if (node.isMesh) {
-          node.castShadow = true;
-          node.receiveShadow = true;
-          if (node.material) node.material = node.material.clone();
-        }
-      });
-      charModelGroup.add(baseModel);
-      updateChar3D();
-    }, undefined, (err) => {
-      console.warn("Utilizando preview procedural 3D:", err);
-      createProceduralHumanoid();
-    });
-
-    charInitialized = true;
-    renderLoop();
-  } else {
+    charModelGroup.add(baseModel);
     updateChar3D();
-  }
+  }, undefined, (err) => {
+    console.warn('Utilizando preview procedural 3D:', err);
+    createProceduralHumanoid();
+  });
+
+  charInitialized = true;
+  resizeChar3D();
+  focusChar3D(currentView);
+  renderLoop();
 }
 
 function createProceduralHumanoid() {
   if (baseModel) return;
   const group = new THREE.Group();
   const skinMat = new THREE.MeshStandardMaterial({ color: 0xcf9f7c, roughness: 0.7 });
+  skinMat.name = 'M_Skin';
   const hairMat = new THREE.MeshStandardMaterial({ color: 0x2f2016, roughness: 0.9 });
+  hairMat.name = 'M_Hair';
   const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.9 });
-
-  const chest = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.22), skinMat);
-  chest.position.y = 1.35;
-  chest.name = "Mesh_Chest";
-  group.add(chest);
-
-  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.24), leatherMat);
-  hips.position.y = 0.95;
-  hips.name = "Mesh_Loincloth";
-  group.add(hips);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.22, 0.22), skinMat);
-  head.position.set(0, 1.66, 0.02);
-  head.name = "Mesh_Head";
-  group.add(head);
-
-  const hair = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.24), hairMat);
-  hair.position.set(0, 1.74, -0.02);
-  hair.name = "Mesh_Hair";
-  group.add(hair);
-
+  leatherMat.name = 'M_Leather';
+  const add = (geo, mat, x, y, z, name) => {
+    const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (name) m.name = name; group.add(m); return m;
+  };
+  add(new THREE.BoxGeometry(0.36, 0.34, 0.22), skinMat, 0, 1.32, 0, 'Mesh_Chest');
+  add(new THREE.BoxGeometry(0.34, 0.30, 0.24), leatherMat, 0, 0.98, 0, 'Mesh_Loincloth');
+  add(new THREE.SphereGeometry(0.115, 20, 16), skinMat, 0, 1.64, 0.01, 'Mesh_Head').scale.set(0.95, 1.12, 0.98);
+  add(new THREE.SphereGeometry(0.12, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat, 0, 1.70, -0.01, 'Mesh_Hair');
   [-0.11, 0.11].forEach(x => {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.75, 6), skinMat);
-    leg.position.set(x, 0.50, 0);
-    group.add(leg);
-    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.18), leatherMat);
-    foot.position.set(x, 0.04, 0.05);
-    group.add(foot);
+    add(new THREE.CylinderGeometry(0.065, 0.055, 0.82, 8), skinMat, x, 0.47, 0);
+    add(new THREE.BoxGeometry(0.09, 0.08, 0.18), leatherMat, x, 0.04, 0.05);
   });
-
-  [-0.25, 0.25].forEach(x => {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 0.65, 6), skinMat);
-    arm.position.set(x, 1.15, 0);
-    group.add(arm);
-  });
-
+  [-0.25, 0.25].forEach(x => add(new THREE.CylinderGeometry(0.05, 0.045, 0.68, 8), skinMat, x, 1.13, 0));
   group.traverse(n => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
   baseModel = group;
   charModelGroup.add(baseModel);
   updateChar3D();
+}
+
+function disposeCustomGroup() {
+  if (!customGroup) return;
+  const geos = new Set(), mats = new Set();
+  customGroup.traverse(n => {
+    if (n.geometry) geos.add(n.geometry);
+    if (n.material) (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => mats.add(m));
+  });
+  geos.forEach(g => g.dispose());
+  mats.forEach(m => m.dispose());
+  if (customGroup.parent) customGroup.parent.remove(customGroup);
+  customGroup = null;
+}
+
+function buildCustomOverlays() {
+  disposeCustomGroup();
+  if (!baseModel) return;
+  const isWoman = STATE.sexIdx === 1;
+  const skinHex = (SKIN_TONES[STATE.skinIdx] || SKIN_TONES[3]).hex;
+  const hairHex = (HAIR_COLORS[STATE.hairColorIdx] || HAIR_COLORS[1]).hex;
+  const eyeHex = (EYE_COLORS[STATE.eyeIdx] || EYE_COLORS[1]).hex;
+  const face = FACE_SHAPES[STATE.faceIdx] || FACE_SHAPES[0];
+  const tattoo = TATTOOS[STATE.tattooIdx] || TATTOOS[0];
+  const style = (HAIR_STYLES[STATE.hairStyleIdx] || HAIR_STYLES[1]).id;
+  const fx = face.scale[0], fy = face.scale[2];
+
+  const mat = (color, rough = 0.78) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0.02 });
+  const skinMat = mat(skinHex, 0.68);
+  const skinDark = mat(new THREE.Color(skinHex).multiplyScalar(0.82), 0.72);
+  const hairMat = mat(hairHex, 0.92);
+  const eyeMat = mat(eyeHex, 0.35);
+  const whiteMat = mat(0xf3eadc, 0.4);
+  const blackMat = mat(0x120d0a, 0.4);
+  const mouthMat = mat(0x6e3527, 0.7);
+  const leatherMat = mat(0x5a3b24, 0.9);
+  const tattooMat = mat(tattoo.color === 'transparent' ? 0x000000 : tattoo.color, 0.82);
+
+  customGroup = new THREE.Group();
+  customGroup.name = 'CustomizationOverlays';
+  const add = (geo, material, x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz);
+    m.castShadow = true; m.receiveShadow = true;
+    customGroup.add(m); return m;
+  };
+  const sphere = (r = 1) => new THREE.SphereGeometry(r, 20, 14);
+  const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
+  const cyl = (rt, rb, h, seg = 10) => new THREE.CylinderGeometry(rt, rb, h, seg);
+  const cone = (r, h, seg = 10) => new THREE.ConeGeometry(r, h, seg);
+
+  // Rostro: mejillas/mandíbula/orejas según forma elegida.
+  [-1, 1].forEach(side => {
+    add(sphere(1), skinMat, side * 0.068 * fx, 1.598, 0.040, 0.040, 0.055 * fy, 0.036);
+    add(sphere(1), skinMat, side * 0.112 * fx, 1.62, 0.005, 0.018, 0.032, 0.024); // oreja
+  });
+  add(sphere(1), skinMat, 0, 1.522, 0.038, 0.064 * fx, 0.040 * fy, 0.044); // mandíbula/barbilla
+  // Ojos con blanco + iris del color elegido, cejas, nariz y boca.
+  [-1, 1].forEach(side => {
+    add(sphere(1), whiteMat, side * 0.044, 1.632, 0.104, 0.016, 0.011, 0.008);
+    add(sphere(1), eyeMat, side * 0.044, 1.632, 0.116, 0.0105, 0.0105, 0.006);
+    add(sphere(1), blackMat, side * 0.044, 1.632, 0.123, 0.0048, 0.0048, 0.003);
+    add(box(0.047, 0.009, 0.009), hairMat, side * 0.045, 1.676, 0.112, 1, 1, 1, 0, 0, side * -0.10);
+  });
+  add(cone(0.015, 0.046), skinDark, 0, 1.594, 0.114, 1, 1, 1, 1.28, 0, 0);
+  add(box(0.046 * fx, 0.008, 0.008), mouthMat, 0, 1.548, 0.114);
+  if (!isWoman) add(sphere(1), hairMat, 0, 1.498, 0.052, 0.066 * fx, 0.042, 0.034); // barba
+  if (isWoman) [-1, 1].forEach(side =>
+    add(sphere(1), leatherMat, side * 0.068, 1.318, 0.088, 0.058, 0.052, 0.045));
+
+  // Pelo: casquete base + piezas por estilo, todo en el color elegido.
+  const capY = style === 'shaved' ? 1.730 : 1.716;
+  const cap = add(new THREE.SphereGeometry(0.128, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    hairMat, 0, capY, -0.026, fx, style === 'shaved' ? 0.55 : 0.82, 1.02, -0.34, 0, 0);
+  cap.name = 'CustomHairCap';
+  const lock = (x, y, z, len, r = 0.030, rz = 0, rx = 0) =>
+    add(cyl(r * 0.72, r, len, 8), hairMat, x, y, z, 1, 1, 1, rx, 0, rz);
+  const longLocks = (len = 0.34) => {
+    lock(-0.108 * fx, 1.56, -0.012, len, 0.036, 0.10);
+    lock(0.108 * fx, 1.56, -0.012, len, 0.036, -0.10);
+    lock(-0.055, 1.55, -0.105, len * 1.08, 0.040, 0.05, 0.08);
+    lock(0.055, 1.55, -0.105, len * 1.08, 0.040, -0.05, 0.08);
+  };
+  const spikes = (n, len, spread = 0.085) => {
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : (i / (n - 1) - 0.5) * 2;
+      add(cone(0.034, len), hairMat, t * spread, 1.79 - Math.abs(t) * 0.035, -0.015 - Math.abs(t) * 0.02,
+        1, 1, 1, -0.18, 0, -t * 0.48);
+    }
+  };
+  if (style === 'wild') { spikes(7, 0.19); longLocks(isWoman ? 0.46 : 0.36); }
+  else if (style === 'messy_medium') { spikes(6, 0.13); longLocks(isWoman ? 0.40 : 0.27); }
+  else if (style === 'ponytail') {
+    lock(0, 1.50, -0.145, 0.46, 0.038, 0, 0.16);
+    add(new THREE.TorusGeometry(0.038, 0.011, 8, 18), mat(0xb84226, 0.8), 0, 1.716, -0.112, 1, 1, 1, 1.15, 0, 0);
+    if (isWoman) longLocks(0.30);
+  } else if (style === 'topknot') {
+    add(sphere(0.052), hairMat, 0, 1.845, -0.025);
+    add(cyl(0.018, 0.026, 0.07, 8), hairMat, 0, 1.79, -0.02);
+  } else if (style === 'dreads') {
+    [-0.105, -0.07, -0.035, 0.035, 0.07, 0.105].forEach((x, i) =>
+      lock(x * fx, 1.50, i % 2 ? -0.055 : 0.018, 0.42, 0.020, x * 0.7));
+    lock(0, 1.49, -0.112, 0.44, 0.022, 0, 0.06);
+  } else if (style === 'mohawk') {
+    for (let i = 0; i < 6; i++) {
+      const z = 0.075 - i * 0.034;
+      add(cone(0.036, 0.20 - Math.abs(i - 2.5) * 0.018), hairMat, 0, 1.83, z, 0.55, 1, 1, -0.10, 0, 0);
+    }
+  } else if (style === 'braid') {
+    for (let i = 0; i < 7; i++)
+      add(sphere(0.034 - i * 0.002), hairMat, 0.105 + (i % 2 ? 0.018 : -0.006), 1.66 - i * 0.062, -0.075 - i * 0.008);
+    if (isWoman) lock(-0.108 * fx, 1.55, -0.01, 0.34, 0.034, 0.10);
+  } else if (style === 'beaded') {
+    longLocks(isWoman ? 0.44 : 0.34);
+    const beadMats = [mat(0xc98a3d, 0.55), mat(0x3f7d7a, 0.55), mat(0xb84226, 0.55)];
+    [-0.112, 0.112].forEach((x, side) => {
+      for (let i = 0; i < 4; i++) add(sphere(0.014), beadMats[(i + side) % 3], x * fx, 1.50 - i * 0.075, 0.028);
+    });
+  } else if (style === 'banded') {
+    longLocks(isWoman ? 0.44 : 0.34);
+    add(new THREE.TorusGeometry(0.118, 0.016, 8, 28), mat(0xb84226, 0.82), 0, 1.692, 0.004, fx, 0.72, 1, 1.32, 0, 0);
+  } else if (isWoman && style !== 'shaved') {
+    longLocks(0.42);
+  }
+
+  // Pintura ritual / tatuaje: piezas 3D sobre rostro, pecho y hombros.
+  const idx = STATE.tattooIdx;
+  const line = (x, y, z, w, h, rz = 0, ry = 0) => add(box(w, h, 0.008), tattooMat, x, y, z, 1, 1, 1, 0, ry, rz);
+  const dot = (x, y, z, r = 0.011) => add(sphere(r), tattooMat, x, y, z, 1, 1, 0.45);
+  const ring = (x, y, z, r = 0.035, tube = 0.007) =>
+    add(new THREE.TorusGeometry(r, tube, 8, 24), tattooMat, x, y, z);
+  if (idx === 1) { // franjas oculares
+    line(0, 1.652, 0.121, 0.17, 0.020); line(0, 1.702, 0.116, 0.15, 0.014);
+    line(-0.07, 1.30, 0.130, 0.11, 0.016, 0.25); line(0.07, 1.30, 0.130, 0.11, 0.016, -0.25);
+  } else if (idx === 2) { // espirales
+    ring(-0.078, 1.585, 0.108, 0.026, 0.006); ring(0.078, 1.585, 0.108, 0.026, 0.006);
+    ring(0, 1.29, 0.132, 0.052, 0.009); ring(0, 1.29, 0.134, 0.028, 0.007);
+  } else if (idx === 3) { // puntos de carbón
+    for (let i = -2; i <= 2; i++) { dot(i * 0.032, 1.705 - Math.abs(i) * 0.006, 0.116); dot(i * 0.038, 1.34, 0.131); }
+    dot(-0.082, 1.59, 0.108); dot(0.082, 1.59, 0.108); dot(0, 1.24, 0.132, 0.014);
+  } else if (idx === 4) { // garras en pecho
+    [-0.055, 0, 0.055].forEach(x => line(x, 1.29, 0.132, 0.018, 0.19, 0.42));
+    line(0, 1.665, 0.118, 0.13, 0.012, -0.12);
+  } else if (idx === 5) { // runas de caza
+    [-0.085, -0.028, 0.028, 0.085].forEach((x, i) => {
+      line(x, 1.29, 0.131, 0.012, 0.16);
+      line(x + 0.018, 1.335, 0.132, 0.045, 0.010, i % 2 ? 0.7 : -0.7);
+    });
+    line(-0.20, 1.34, 0.095, 0.10, 0.014, 0.5, -0.45); line(0.20, 1.34, 0.095, 0.10, 0.014, -0.5, 0.45);
+  } else if (idx === 6) { // huellas de ceniza
+    dot(-0.065, 1.30, 0.132, 0.030); dot(0.065, 1.30, 0.132, 0.030);
+    [-0.10, -0.065, -0.03, 0.03, 0.065, 0.10].forEach(x => dot(x, 1.365, 0.130, 0.010));
+    dot(0, 1.685, 0.117, 0.016);
+  } else if (idx === 7) { // máscara de guerra
+    line(0, 1.635, 0.122, 0.185, 0.052); line(0, 1.525, 0.116, 0.13, 0.030);
+    line(-0.075, 1.29, 0.131, 0.12, 0.035, 0.30); line(0.075, 1.29, 0.131, 0.12, 0.035, -0.30);
+  } else if (idx === 8) { // sol sagrado
+    ring(0, 1.30, 0.133, 0.048, 0.010); dot(0, 1.30, 0.136, 0.018);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      line(Math.cos(a) * 0.075, 1.30 + Math.sin(a) * 0.075, 0.132, 0.045, 0.010, a);
+    }
+    dot(0, 1.705, 0.117, 0.014);
+  } else if (idx === 9) { // colmillos en costillas
+    [-1, 1].forEach(side => {
+      for (let i = 0; i < 3; i++)
+        add(cone(0.020, 0.105), tattooMat, side * (0.085 + i * 0.038), 1.24 - i * 0.018, 0.118 - i * 0.012,
+          1, 1, 0.45, 0, side * -0.25, Math.PI + side * 0.35);
+    });
+    line(0, 1.675, 0.118, 0.12, 0.012);
+  }
+
+  baseModel.add(customGroup);
+  window.__char3DState = { view: currentView, spinning: isSpinning, customChildren: customGroup.children.length };
 }
 
 function updateChar3D() {
@@ -5875,35 +6307,23 @@ function updateChar3D() {
   const skin = SKIN_TONES[STATE.skinIdx] || SKIN_TONES[3];
   const hairColor = HAIR_COLORS[STATE.hairColorIdx] || HAIR_COLORS[1];
   const body = BODY_TYPES[STATE.bodyIdx] || BODY_TYPES[0];
-  const face = FACE_SHAPES[STATE.faceIdx] || FACE_SHAPES[0];
-
   baseModel.traverse((node) => {
-    if (node.isMesh && node.material) {
-      const matName = node.material.name || "";
-      if (matName.includes("Skin") || node.name.includes("Head") || node.name.includes("Chest") || node.name.includes("Arm") || node.name.includes("Thigh") || node.name.includes("Shin")) {
-        node.material.color.set(skin.hex);
-      }
-      if (matName.includes("Hair") || node.name.includes("Hair")) {
-        node.material.color.set(hairColor.hex);
-      }
+    if (node.isMesh && node.material && !(customGroup && customGroup.children.includes(node))) {
+      const matName = node.material.name || '';
+      if (matName.includes('Skin')) node.material.color.set(skin.hex);
+      if (matName.includes('Hair')) { node.material.color.set(hairColor.hex); node.material.visible = false; }
     }
   });
-
-  const sexWidth = isWoman ? 0.90 : 1.06;
-  const torsoScale = body.torsoScale || [1, 1, 1];
-
-  baseModel.scale.set(
-    torsoScale[0] * sexWidth,
-    torsoScale[1],
-    torsoScale[2]
-  );
+  const sexWidth = isWoman ? 0.90 : 1.05;
+  const t = body.torsoScale || [1, 1, 1]; // [ancho, fondo, alto]
+  baseModel.scale.set(t[0] * sexWidth, t[2], t[1]);
+  buildCustomOverlays();
 }
 
 function renderLoop(time = 0) {
   animFrameId = requestAnimationFrame(renderLoop);
-  if (isSpinning) {
-    rotAngle += 0.008;
-  }
+  if (isSpinning && !isDragging) rotAngle += 0.008;
+  else if (rotLocked && !isDragging) rotAngle += (desiredRot - rotAngle) * 0.10;
   if (window.__campfireLight) {
     window.__campfireLight.intensity = 2.4 + Math.sin(time * 0.012) * 0.45 + Math.sin(time * 0.037) * 0.25;
   }
@@ -5912,19 +6332,29 @@ function renderLoop(time = 0) {
     charModelGroup.position.y = Math.sin(time * 0.003) * 0.01;
   }
   if (charRenderer && charScene && charCamera) {
+    charCamera.position.lerp(desiredCamPos, 0.085);
+    camTarget.lerp(desiredCamTarget, 0.10);
+    charCamera.lookAt(camTarget);
     charRenderer.render(charScene, charCamera);
+    if (window.__char3DState) {
+      window.__char3DState.camera = charCamera.position.toArray();
+      window.__char3DState.target = camTarget.toArray();
+      window.__char3DState.rotAngle = rotAngle;
+    }
   }
 }
 
 window.initChar3D = initChar3D;
 window.updateChar3D = updateChar3D;
+window.focusChar3D = focusChar3D;
 window.rotateChar3D = function(delta) {
-  rotAngle += delta;
+  isSpinning = false; rotLocked = false; syncSpinBtn();
+  rotAngle += delta; desiredRot = rotAngle;
 };
 window.toggleCharSpin = function() {
   isSpinning = !isSpinning;
-  const btn = document.getElementById('btn-toggle-spin');
-  if (btn) btn.innerText = isSpinning ? "⏸ Pausa" : "▶ Girar";
+  if (isSpinning) rotLocked = false;
+  syncSpinBtn();
 };
 </script>
 </body>
