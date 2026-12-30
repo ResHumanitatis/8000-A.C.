@@ -45,6 +45,13 @@
   @keyframes pulse { 50% { opacity: 0.5; } }
   .cinematic-text { font-size: 1.8rem; color: var(--text-gold); text-align: center; opacity: 0; transition: opacity 1s ease-in-out; max-width: 800px; line-height: 1.5; }
   .cinematic-text.visible { opacity: 1; }
+  #save-panel { display:none; flex-direction:column; align-items:center; gap:10px; margin-top:18px; z-index:6; padding:0 16px; }
+  #save-panel .save-info { color:var(--bone,#ebd3be); font-size:.95rem; text-align:center; text-shadow:0 2px 8px #000; }
+  #save-panel .save-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  #save-panel button, .pause-save-btn { min-height:52px; padding:12px 20px; border:1px solid #c98a3d; border-radius:12px 4px 12px 5px; background:linear-gradient(180deg,#3d2f1f,#241b12); color:#f3e3cb; font-family:var(--display-font,Georgia,serif); font-variant:small-caps; letter-spacing:1.5px; font-size:1rem; cursor:pointer; }
+  #save-panel button.primary { background:linear-gradient(180deg,#7a4a22,#4a2c14); border-color:#e8b477; }
+  #save-panel button.danger { border-color:#8a3b2a; color:#f0c0ae; }
+  #save-toast { position:absolute; left:calc(10px + env(safe-area-inset-left)); top:calc(64px + env(safe-area-inset-top)); z-index:11; color:#e8d5b5; background:rgba(18,13,9,.72); border:1px solid rgba(201,138,61,.55); border-radius:10px; padding:5px 10px; font-size:.8rem; opacity:0; transition:opacity .4s; pointer-events:none; }
   .skip-btn { position: absolute; bottom: 30px; right: 30px; background: none; border: 1px solid var(--text-muted); color: var(--text-muted); padding: 8px 16px; cursor: pointer; border-radius: 4px; font-size: 0.9rem; }
   .skip-btn:hover { border-color: #fff; color: #fff; }
 
@@ -1490,7 +1497,7 @@
 <div id="global-tooltip"><h4 id="tt-name">Objeto</h4><div class="tt-stats" id="tt-stats">Armadura: 0</div><div class="tt-desc" id="tt-desc">Desc</div></div>
 
 <div id="screen-loading" class="screen"><h1 style="margin-bottom:18px;">8000 A.C.</h1><div class="spinner"></div><div class="loading-text" id="loading-msg">Generando...</div></div>
-<div id="screen-intro" class="screen active"><img class="anime-hero" src="./public/assets/anime/jugador-idle.svg" alt="Superviviente neolítico"><div id="intro-msg" class="cinematic-text"></div><button class="skip-btn" onclick="skipIntro()">Saltar Cinemática</button></div>
+<div id="screen-intro" class="screen active"><img class="anime-hero" src="./public/assets/anime/jugador-idle.svg" alt="Superviviente neolítico"><div id="intro-msg" class="cinematic-text"></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><button class="skip-btn" id="btn-skip-intro" onclick="skipIntro()">Saltar Cinemática</button></div>
 
 <div id="screen-biome" class="screen">
   <h1>Elige tu Cuna</h1>
@@ -1645,6 +1652,7 @@
 
 <div id="screen-game" class="screen">
   <div id="game-notifications"></div>
+  <div id="save-toast" aria-live="polite"></div>
   <canvas id="gameCanvas" ondragover="allowDrop(event)" ondrop="dropToWorld(event)" onmousedown="handleCanvasMouseDown(event)" oncontextmenu="handleRightClick(event)"></canvas>
   <div id="minimap-container"><canvas id="minimapCanvas" width="160" height="160"></canvas></div>
 
@@ -1791,6 +1799,8 @@
       <button type="button" onclick="toggleTouchPause(); toggleInventory()">Ficha</button>
       <button type="button" onclick="toggleTouchPause(); toggleMap()">Mapa</button>
       <button type="button" onclick="toggleTouchPause(); TransformTable.toggleUI()">Taller</button>
+      <button type="button" onclick="saveGame('manual'); toggleTouchPause()">Guardar avance</button>
+      <button type="button" onclick="deleteSaveAndRestart()">Borrar partida guardada</button>
     </div>
   </div>
 
@@ -2326,6 +2336,143 @@ function touchInteract() {
 })();
 function setMapZoom(level, btnId) { STATE.mapZoom = level; document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active')); document.getElementById(btnId).classList.add('active'); renderWorldMap(); }
 
+
+// ===== Guardado persistente local (localStorage, versionado) =====
+const SAVE_KEY = '8000ac-save-v1';
+const SAVE_VERSION = 1;
+let saveReady = false; // true cuando hay partida en curso que merece autoguardado
+function saveToast(msg) {
+  const el = document.getElementById('save-toast'); if (!el) return;
+  el.innerText = msg; el.style.opacity = '1';
+  clearTimeout(saveToast._t); saveToast._t = setTimeout(() => { el.style.opacity = '0'; }, 2200);
+}
+function readSaveRaw() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || !data.state || !data.state.biome) return null;
+    if ((data.version || 0) > SAVE_VERSION) return null; // guardado de versión futura: no tocar
+    return migrateSave(data);
+  } catch (e) { return null; }
+}
+function migrateSave(data) {
+  // v0 -> v1: rellenar campos que antes no existían
+  data.version = SAVE_VERSION;
+  data.state = data.state || {};
+  if (!Array.isArray(data.state.backpack)) data.state.backpack = new Array(12).fill(null);
+  if (!data.state.gear) data.state.gear = {};
+  if (!data.player) data.player = { worldX: 2, worldY: 5, angle: 0 };
+  if (typeof data.inCave !== 'boolean') data.inCave = true;
+  if (!Array.isArray(data.explored)) data.explored = [];
+  if (!Array.isArray(data.worldItems)) data.worldItems = [];
+  return data;
+}
+function collectSave() {
+  const st = STATE;
+  const explored = [...st.explored].slice(-9000); // tope para no reventar la cuota
+  return {
+    version: SAVE_VERSION,
+    savedAt: new Date().toISOString(),
+    state: {
+      biome: st.biome, name: st.name, freePoints: st.freePoints, assigned: st.assigned,
+      finalStats: st.finalStats, gear: st.gear, backpack: st.backpack,
+      sexIdx: st.sexIdx, bodyIdx: st.bodyIdx, faceIdx: st.faceIdx, skinIdx: st.skinIdx,
+      eyeIdx: st.eyeIdx, hairStyleIdx: st.hairStyleIdx, hairColorIdx: st.hairColorIdx, tattooIdx: st.tattooIdx,
+      currentHp: st.currentHp, maxHp: st.maxHp, stam: st.stam, mana: st.mana,
+      attributePoints: st.attributePoints, lifePoints: st.lifePoints, knowledgePoints: st.knowledgePoints,
+      unlockedLifeNodes: st.unlockedLifeNodes || [], unlockedKnowledgeNodes: st.unlockedKnowledgeNodes || [],
+      unlockedNodes: st.unlockedNodes || [], classId: st.classId || 'guerrero', selectedClass: st.selectedClass || null,
+      bonusHp: st.bonusHp || 0, bonusArmor: st.bonusArmor || 0, bonusStam: st.bonusStam || 0,
+      evasionBonus: st.evasionBonus || 0, blockBonus: st.blockBonus || 0,
+      mapZoom: st.mapZoom, starterGiven: !!st.starterGiven,
+      settings: st.settings || {}
+    },
+    player: { worldX: player.worldX, worldY: player.worldY, angle: player.angle, z: 0 },
+    inCave: !!inCave,
+    explored,
+    worldItems: WORLD_ITEMS
+  };
+}
+function saveGame(reason) {
+  if (!saveReady || !STATE.biome) return false;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(collectSave()));
+    if (reason === 'manual') { saveToast('Avance guardado en este dispositivo'); showNotification('Avance guardado. Podrás continuar al volver.'); }
+    else if (reason === 'auto') saveToast('Guardado automático');
+    return true;
+  } catch (e) {
+    // Cuota llena: reintentar sin mapa explorado
+    try { const d = collectSave(); d.explored = d.explored.slice(-1500); localStorage.setItem(SAVE_KEY, JSON.stringify(d)); return true; }
+    catch (e2) { if (reason === 'manual') showNotification('No se pudo guardar: almacenamiento lleno.'); return false; }
+  }
+}
+function applySave(data) {
+  const st = data.state;
+  Object.assign(STATE, st);
+  STATE.explored = new Set(data.explored || []);
+  STATE.invOpen = false; STATE.mapOpen = false; STATE.paused = false;
+  if (!Array.isArray(STATE.backpack) || STATE.backpack.length !== 12) {
+    const bp = Array.isArray(STATE.backpack) ? STATE.backpack.slice(0, 12) : [];
+    while (bp.length < 12) bp.push(null); STATE.backpack = bp;
+  }
+  WORLD_ITEMS.length = 0; (data.worldItems || []).forEach(it => WORLD_ITEMS.push(it));
+  inCave = !!data.inCave;
+  player.worldX = data.player.worldX; player.worldY = data.player.worldY;
+  player.angle = data.player.angle || 0; player.z = 0; player.vz = 0; player.isMoving = false;
+  saveReady = true;
+}
+function continueGame() {
+  const data = readSaveRaw(); if (!data) { showSavePanel(); return; }
+  clearTimeout(cinTimer);
+  applySave(data);
+  triggerLoading('screen-game', 'Cargando tu avance…', () => {
+    calculatePlayerStats(); updateInventoryUI();
+    if (typeof ActionBar !== 'undefined' && ActionBar.update) ActionBar.update();
+    showNotification('Bienvenido de nuevo, ' + (STATE.name || 'Superviviente') + '. Tu avance estaba guardado.');
+  });
+}
+function newGameFromIntro() {
+  if (readSaveRaw() && !confirm('Empezar una partida nueva borrará el avance guardado. ¿Seguro?')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  saveReady = false;
+  clearTimeout(cinTimer);
+  goToScreen('screen-biome');
+}
+function deleteSaveFromIntro() {
+  if (!confirm('¿Borrar la partida guardada de este dispositivo? No se puede deshacer.')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  saveReady = false;
+  document.getElementById('save-panel').style.display = 'none';
+  document.getElementById('btn-skip-intro').style.display = '';
+  playCinematic(["Año 8000 a.C. La Tierra no perdona.", "El mundo es vasto e inexplorado.", "Empieza tu leyenda."], 'intro-msg', () => goToScreen('screen-biome'));
+}
+function deleteSaveAndRestart() {
+  if (!confirm('¿Borrar la partida guardada y volver al inicio?')) return;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  saveReady = false;
+  location.reload();
+}
+function showSavePanel() {
+  const data = readSaveRaw();
+  const panel = document.getElementById('save-panel');
+  if (!data || !panel) return false;
+  const biomeName = (BIOMES[data.state.biome] || {}).name || data.state.biome;
+  const fecha = data.savedAt ? new Date(data.savedAt).toLocaleString('es-ES', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' }) : '';
+  document.getElementById('save-info').innerText =
+    `Partida guardada: ${data.state.name || 'Superviviente'} · ${biomeName} · ${data.inCave ? 'en el abrigo rocoso' : 'en el exterior'}${fecha ? ' · ' + fecha : ''}`;
+  panel.style.display = 'flex';
+  document.getElementById('btn-skip-intro').style.display = 'none';
+  const msg = document.getElementById('intro-msg');
+  msg.innerText = 'Tu clan te recuerda.'; msg.classList.add('visible');
+  return true;
+}
+// Autoguardado: periódico, al ocultar la pestaña y al salir
+setInterval(() => { if (saveReady && document.getElementById('screen-game').classList.contains('active')) saveGame('auto'); }, 15000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveGame('exit'); });
+window.addEventListener('pagehide', () => saveGame('exit'));
+window.addEventListener('beforeunload', () => saveGame('exit'));
+
 // --- CREACIÓN Y FLUJO PANTALLAS ---
 let cinTimer = null;
 function goToScreen(id) {
@@ -2367,10 +2514,10 @@ function playCinematic(txts, elId, next) {
   }
   n();
 }
-function skipIntro() { clearTimeout(cinTimer); goToScreen('screen-biome'); }
+function skipIntro() { clearTimeout(cinTimer); if (readSaveRaw()) { showSavePanel(); return; } goToScreen('screen-biome'); }
 function skipOutro() { clearTimeout(cinTimer); triggerLoading('screen-game', 'Cargando: Abrigo Rocoso'); }
 
-playCinematic(["Año 8000 a.C. La Tierra no perdona.", "El mundo es vasto e inexplorado.", "Empieza tu leyenda."], 'intro-msg', () => goToScreen('screen-biome'));
+if (!showSavePanel()) playCinematic(["Año 8000 a.C. La Tierra no perdona.", "El mundo es vasto e inexplorado.", "Empieza tu leyenda."], 'intro-msg', () => goToScreen('screen-biome'));
 
 function selectBiome(id) {
   STATE.biome = id;
@@ -2529,7 +2676,13 @@ function finishCreation() {
   const nameInput = document.getElementById('charName');
   STATE.name = (nameInput && nameInput.value.trim()) || 'Superviviente';
   if (nameInput && !nameInput.value.trim()) nameInput.value = STATE.name;
-  STATE.gear = JSON.parse(JSON.stringify(BIOMES[STATE.biome].gear)); 
+  STATE.gear = JSON.parse(JSON.stringify(BIOMES[STATE.biome].gear));
+  STATE.backpack = new Array(12).fill(null); STATE.explored = new Set();
+  STATE.currentHp = undefined; STATE.attributePoints = 3; STATE.lifePoints = 3; STATE.knowledgePoints = 5;
+  STATE.unlockedLifeNodes = []; STATE.unlockedKnowledgeNodes = []; STATE.unlockedNodes = [];
+  STATE.classId = 'guerrero'; STATE.selectedClass = null; STATE.starterGiven = false;
+  WORLD_ITEMS.length = 0; inCave = true; player.worldX = 2; player.worldY = 5; player.z = 0; player.vz = 0;
+  saveReady = true; saveGame('auto');
   goToScreen('screen-outro');
   playCinematic([BIOMES[STATE.biome].text], 'outro-msg', () => triggerLoading('screen-game', 'Cargando: Abrigo Rocoso')); 
 }
@@ -2895,6 +3048,21 @@ function getProceduralTile(x, y) {
   let temp = tempBase + (fbm(x * 0.05, y * 0.05, 2) * 0.3 - 0.15);
 
   let elev = rawElev + getTectonicSpines(x, y);
+  // Cordilleras de verdad: crestas por ruido ridge sobre tierra firme (sin comerse el mar)
+  // + anillo montañoso con pasos alrededor de cada cuna, para que haya macizos alcanzables.
+  const ridgeNoise = 1 - Math.abs(fbm(x * 0.005 + 31, y * 0.005 + 31, 3) * 2 - 1);
+  if (elev > 0.44) elev += Math.max(0, ridgeNoise - 0.68) * 0.75;
+  const SPAWN_RANGES = [[6000, 8500], [4500, 6000], [4500, 9000], [8500, 2000]];
+  for (let si = 0; si < SPAWN_RANGES.length; si++) {
+    const dxr = x - SPAWN_RANGES[si][0], dyr = y - SPAWN_RANGES[si][1];
+    const distR = Math.hypot(dxr, dyr);
+    if (distR > 130 || elev <= 0.40) continue;
+    const angR = Math.atan2(dyr, dxr);
+    const radiusR = 66 + Math.sin(angR * 3 + si * 1.7) * 13;
+    const ringR = Math.exp(-Math.pow((distR - radiusR) / 12, 2));
+    const sectorR = 0.35 + 0.65 * Math.max(0, Math.sin(angR * 2 + si * 2.3)); // sectores bajos = pasos
+    elev += ringR * sectorR * 0.34;
+  }
 
   // Red hidrográfica continental por ruido de cresta
   let riverNoise = Math.abs(fbm(x * 0.006 + 80, y * 0.006 + 80, 2) - 0.5);
@@ -4861,7 +5029,8 @@ function initGame() {
   }
 
   // Materiales iniciales disponibles en la cueva para forjar la primera macana
-  if (WORLD_ITEMS.length === 0) {
+  if (WORLD_ITEMS.length === 0 && !STATE.starterGiven) {
+    STATE.starterGiven = true;
     WORLD_ITEMS.push({
       id: 'mat_wood_starter',
       slotType: 'material',
@@ -5304,6 +5473,191 @@ function renderWorldMap() {
   wCtx.fillStyle = '#fff'; wCtx.beginPath(); wCtx.arc(cx, cy, Math.max(3, 8*scale), 0, Math.PI*2); wCtx.fill(); wCtx.strokeStyle = '#000'; wCtx.stroke();
 }
 
+
+// ===== Terreno modelado: macizos, agua con reflejo, profundidad =====
+let frameDrawables = []; // {depth, draw} montañas y props, ordenados con fauna/jugador
+function mountainHeight(cota, seed) {
+  return [0,0,0,52,124,182,242,306,368][Math.max(0, Math.min(8, cota))] + seed * 34;
+}
+// Macizo continuo: cresta con subpicos según cotas vecinas (izquierda/derecha en pantalla),
+// laderas con estratos y textura de roca, nieve, sombra de base. Se eleva sobre el personaje.
+function drawMountainMassif(sx, baseY, cota, seed, x, y, time, playerDepth) {
+  const hC = mountainHeight(cota, seed);
+  const hL = mountainHeight(getProceduralTile(x - 1, y + 1).cota, hash(x - 1, y + 1));
+  const hR = mountainHeight(getProceduralTile(x + 1, y - 1).cota, hash(x + 1, y - 1));
+  const w = 158 + cota * 24; // macizo ancho que solapa vecinos: cordillera, no nodos
+  const peakX = sx + (seed - 0.5) * 26;
+  const ridge = [
+    [sx - w, baseY], [sx - w * 0.72, baseY - Math.max(hL, hC * 0.55)],
+    [sx - w * 0.42, baseY - hC * (0.72 + seed * 0.12)], [peakX, baseY - hC],
+    [sx + w * 0.40, baseY - hC * (0.78 - seed * 0.10)],
+    [sx + w * 0.72, baseY - Math.max(hR, hC * 0.52)], [sx + w, baseY]
+  ];
+  ctx.save();
+  // Sombra/oclusión de base
+  ctx.fillStyle = 'rgba(10,8,6,0.34)';
+  ctx.beginPath(); ctx.ellipse(sx, baseY + 8, w * 0.92, 17 + cota * 1.6, 0, 0, Math.PI * 2); ctx.fill();
+  // Silueta completa (ladera en sombra)
+  ctx.beginPath(); ctx.moveTo(ridge[0][0], ridge[0][1]);
+  ridge.slice(1).forEach(pt => ctx.lineTo(pt[0], pt[1]));
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(sx - w, baseY - hC, sx + w, baseY);
+  if (cota >= 7) { grad.addColorStop(0, '#e8f0f2'); grad.addColorStop(0.45, '#b9c9cf'); grad.addColorStop(1, '#71828c'); }
+  else if (cota >= 6) { grad.addColorStop(0, '#8d8172'); grad.addColorStop(0.45, '#5d554a'); grad.addColorStop(1, '#332e28'); }
+  else if (cota >= 5) { grad.addColorStop(0, '#9a8a6e'); grad.addColorStop(0.45, '#6b5f4c'); grad.addColorStop(1, '#3a342a'); }
+  else { grad.addColorStop(0, '#8a7a5c'); grad.addColorStop(0.45, '#66583f'); grad.addColorStop(1, '#40382c'); }
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.clip();
+  // Cara iluminada (izquierda de la cresta principal)
+  ctx.beginPath();
+  ctx.moveTo(sx - w, baseY); ctx.lineTo(ridge[2][0], ridge[2][1]); ctx.lineTo(peakX, baseY - hC);
+  ctx.lineTo(peakX + 8, baseY); ctx.closePath();
+  ctx.fillStyle = cota >= 7 ? 'rgba(255,255,255,0.30)' : 'rgba(246,217,160,0.20)'; ctx.fill();
+  // Estratos de roca: bandas onduladas deterministas
+  ctx.lineWidth = 2;
+  for (let i = 1; i <= 5; i++) {
+    const yy = baseY - (hC * i / 6) + (hash(x + i, y - i) - 0.5) * 12;
+    ctx.strokeStyle = i % 2 ? 'rgba(28,22,16,0.20)' : 'rgba(238,220,190,0.12)';
+    ctx.beginPath();
+    ctx.moveTo(sx - w, yy + 16);
+    ctx.quadraticCurveTo(sx - w * 0.4, yy - 8, peakX, yy + 4);
+    ctx.quadraticCurveTo(sx + w * 0.45, yy - 6, sx + w, yy + 18);
+    ctx.stroke();
+  }
+  // Grietas y canchal (piedras sueltas en la falda)
+  ctx.strokeStyle = 'rgba(20,16,12,0.42)'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 4; i++) {
+    const gx = sx + (hash(x * 3 + i, y + i) - 0.5) * w * 1.25;
+    const gy = baseY - hC * (0.35 + hash(x + i, y * 2) * 0.45);
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 7 - hash(i, x) * 14, gy + 20 + hash(y, i) * 22); ctx.stroke();
+  }
+  for (let i = 0; i < 7; i++) {
+    const px = sx + (hash(x + i * 7, y - i * 3) - 0.5) * w * 1.6;
+    const py = baseY - hash(y + i, x - i) * hC * 0.20;
+    ctx.fillStyle = hash(i, x + y) > 0.5 ? 'rgba(230,214,188,0.35)' : 'rgba(24,20,16,0.38)';
+    ctx.beginPath();
+    ctx.moveTo(px - 6, py + 3); ctx.lineTo(px, py - 5); ctx.lineTo(px + 7, py + 2); ctx.closePath(); ctx.fill();
+  }
+  // Nieve: cota 6 en cresta, 7-8 manto amplio con lenguas
+  if (cota >= 6) {
+    const snowLine = baseY - hC * (cota >= 7 ? 0.70 : 0.86);
+    ctx.beginPath();
+    ctx.moveTo(ridge[1][0], Math.max(ridge[1][1], snowLine + 14));
+    ctx.lineTo(ridge[2][0], ridge[2][1]); ctx.lineTo(peakX, baseY - hC); ctx.lineTo(ridge[4][0], ridge[4][1]);
+    ctx.lineTo(ridge[5][0], Math.max(ridge[5][1], snowLine + 16));
+    ctx.lineTo(sx + w * 0.30, snowLine + 24); ctx.lineTo(sx + w * 0.10, snowLine + 6);
+    ctx.lineTo(peakX - 12, snowLine + 26); ctx.lineTo(sx - w * 0.34, snowLine + 10);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(242,248,250,0.94)'; ctx.fill();
+    ctx.fillStyle = 'rgba(160,185,198,0.35)';
+    ctx.beginPath(); ctx.moveTo(peakX, baseY - hC); ctx.lineTo(ridge[4][0], ridge[4][1]);
+    ctx.lineTo(sx + w * 0.10, snowLine + 6); ctx.lineTo(peakX + 6, baseY - hC * 0.7); ctx.closePath(); ctx.fill();
+  }
+  // Pinos de ladera en cotas 4-5 (escala de vida real frente al macizo)
+  if (cota <= 5) {
+    for (let i = 0; i < 3; i++) {
+      if (hash(x + i * 11, y + i * 5) < 0.45) continue;
+      const tx = sx + (hash(x - i, y + i * 3) - 0.5) * w * 1.35;
+      const ty = baseY - 4 - hash(y - i, x + i) * hC * 0.28;
+      drawAnimeSprite(ctx, 'pino', tx, ty, 44 + hash(i, y) * 18, hash(i, x) > 0.5, 'brightness(.82)');
+    }
+  }
+  ctx.restore();
+  // Contorno de cresta + bruma de distancia
+  ctx.save();
+  ctx.strokeStyle = 'rgba(18,14,10,0.45)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(ridge[0][0], ridge[0][1]);
+  ridge.slice(1).forEach(pt => ctx.lineTo(pt[0], pt[1])); ctx.stroke();
+  const dist = playerDepth - (x + y);
+  if (dist > 7) { ctx.fillStyle = `rgba(196,210,216,${Math.min(0.30, (dist - 7) * 0.03)})`;
+    ctx.beginPath(); ctx.moveTo(ridge[0][0], ridge[0][1]);
+    ridge.slice(1).forEach(pt => ctx.lineTo(pt[0], pt[1])); ctx.closePath(); ctx.fill(); }
+  ctx.restore();
+}
+// Agua: reflejo de cielo, oleaje animado, destellos especulares, espuma en orilla
+function drawWaterTile(sx, sy, tile, x, y, time) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - TILE_H / 2); ctx.lineTo(sx + TILE_W / 2, sy);
+  ctx.lineTo(sx, sy + TILE_H / 2); ctx.lineTo(sx - TILE_W / 2, sy); ctx.closePath();
+  const deep = tile.waterDepth >= 2;
+  const g = ctx.createLinearGradient(sx, sy - TILE_H / 2, sx, sy + TILE_H / 2);
+  if (deep) { g.addColorStop(0, '#274e6b'); g.addColorStop(0.5, '#1d425f'); g.addColorStop(1, '#16334a'); }
+  else { g.addColorStop(0, '#4d7d78'); g.addColorStop(0.5, '#3d6b66'); g.addColorStop(1, '#2c5550'); }
+  ctx.fillStyle = g; ctx.fill(); ctx.clip();
+  // Reflejo del cielo y de la luz (banda especular que se mueve)
+  const shimmer = Math.sin(time * 0.0016 + (x + y) * 0.7) * 14;
+  const sg = ctx.createLinearGradient(sx - 40 + shimmer, sy, sx + 40 + shimmer, sy);
+  sg.addColorStop(0, 'rgba(255,244,214,0)'); sg.addColorStop(0.5, deep ? 'rgba(255,244,214,0.10)' : 'rgba(255,250,230,0.16)');
+  sg.addColorStop(1, 'rgba(255,244,214,0)');
+  ctx.fillStyle = sg; ctx.fillRect(sx - TILE_W / 2, sy - TILE_H / 2, TILE_W, TILE_H);
+  // Oleaje/corriente: arcos que derivan
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const seed = hash(x * 5 + i, y * 3 - i);
+    const drift = ((time * 0.012 * (tile.isRiver ? 2.2 : 1) + seed * 90) % 90) - 45;
+    const wy = sy - 14 + i * 13 + Math.sin(time * 0.003 + seed * 9) * 2;
+    ctx.strokeStyle = `rgba(235,248,250,${0.08 + seed * 0.12})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(sx + drift - 16, wy);
+    ctx.quadraticCurveTo(sx + drift, wy - 4, sx + drift + 16, wy);
+    ctx.stroke();
+  }
+  // Destellos
+  for (let i = 0; i < 3; i++) {
+    const seed = hash(x + i * 17, y - i * 13);
+    const tw = Math.sin(time * 0.006 + seed * 40);
+    if (tw < 0.55) continue;
+    const px = sx + (seed - 0.5) * 70, py = sy + (hash(y + i, x) - 0.5) * 30;
+    ctx.strokeStyle = `rgba(255,252,235,${(tw - 0.55) * 0.9})`; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.quadraticCurveTo(px, py - 2, px + 6, py); ctx.stroke();
+  }
+  ctx.restore();
+  // Espuma donde el agua toca tierra
+  ctx.save();
+  ctx.strokeStyle = 'rgba(240,250,248,0.55)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  const foam = 1.5 + Math.sin(time * 0.004 + (x - y)) * 1.2;
+  const edges = [
+    [x + 1, y, sx + TILE_W / 2, sy, sx, sy + TILE_H / 2],
+    [x, y + 1, sx, sy + TILE_H / 2, sx - TILE_W / 2, sy],
+    [x - 1, y, sx - TILE_W / 2, sy, sx, sy - TILE_H / 2],
+    [x, y - 1, sx, sy - TILE_H / 2, sx + TILE_W / 2, sy]
+  ];
+  edges.forEach(([nx, ny, x1, y1, x2, y2]) => {
+    const nt = getProceduralTile(nx, ny);
+    if (nt && !nt.isWater) { ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo((x1 + x2) / 2, (y1 + y2) / 2 + foam); ctx.lineTo(x2, y2); ctx.stroke(); }
+  });
+  ctx.restore();
+}
+// Reflejo invertido y ondulante de un sprite sobre el agua cercana
+function drawWaterReflection(name, sx, sy, h, flip, time) {
+  if (!animeReady(name)) return;
+  const img = ANIME_SPRITES[name];
+  const w = h * (img.naturalWidth / img.naturalHeight);
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(sx, sy + h * 0.34, w * 0.62, h * 0.40, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.globalAlpha = 0.30;
+  const wob = Math.sin(time * 0.008) * 3;
+  ctx.translate(sx + wob, sy + 6); ctx.scale(flip ? -1 : 1, -0.72);
+  ctx.drawImage(img, -w / 2, -h, w, h);
+  ctx.restore();
+  ctx.save();
+  ctx.strokeStyle = 'rgba(235,248,250,0.45)'; ctx.lineWidth = 1.5;
+  const ripple = Math.sin(time * 0.008) * 3;
+  ctx.beginPath(); ctx.ellipse(sx, sy + 5, 20 + ripple, 9 + ripple * 0.5, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(sx, sy + 5, 32 + ripple * 1.6, 14 + ripple, 0, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(235,248,250,0.22)'; ctx.stroke();
+  ctx.restore();
+}
+function nearWater(wx, wy) {
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const t = getProceduralTile(Math.floor(wx) + dx, Math.floor(wy) + dy);
+    if (t && t.isWater) return true;
+  }
+  return false;
+}
+
 function gameLoop(time) {
   if (!canvas) return;
   let isClimbing = false;
@@ -5455,6 +5809,7 @@ function gameLoop(time) {
   ctx.fillStyle = '#020202'; ctx.fillRect(0, 0, width, height);
   const cx = width / 2; const cy = height / 2 - 50;
 
+  frameDrawables = [];
   const startX = Math.floor(player.worldX) - 15; const endX = startX + 30;
   const startY = Math.floor(player.worldY) - 15; const endY = startY + 30;
 
@@ -5465,7 +5820,16 @@ function gameLoop(time) {
 
       let tile = inCave ? { color: getCaveTile(x, y), cota: 0, isWater: false } : getProceduralTile(x, y);
       if (!tile || !tile.color) continue;
-      if (!inCave && !STATE.explored.has(x + "," + y)) continue;
+      if (!inCave && !STATE.explored.has(x + "," + y)) {
+        // Niebla de guerra: silueta oscura sin revelar terreno (sin huecos negros)
+        const fSx = (x - y) * (TILE_W / 2) - camX + cx, fSy = (x + y) * (TILE_H / 2) - camY + cy;
+        if (fSx > -TILE_W && fSx < width + TILE_W && fSy > -TILE_H && fSy < height + TILE_H) {
+          ctx.beginPath(); ctx.moveTo(fSx, fSy - TILE_H / 2); ctx.lineTo(fSx + TILE_W / 2, fSy);
+          ctx.lineTo(fSx, fSy + TILE_H / 2); ctx.lineTo(fSx - TILE_W / 2, fSy); ctx.closePath();
+          ctx.fillStyle = '#11161a'; ctx.fill();
+        }
+        continue;
+      }
 
       let cota = tile.cota || 0;
       let elevY = cota * STEP_Y;
@@ -5473,7 +5837,7 @@ function gameLoop(time) {
       const baseSy = (x + y) * (TILE_H / 2) - camY + cy;
       const topSy = baseSy - elevY;
 
-      if (baseSx < -TILE_W || baseSx > width + TILE_W || topSy < -TILE_H - 80 || baseSy > height + TILE_H) continue;
+      if (baseSx < -TILE_W * 2.4 || baseSx > width + TILE_W * 2.4 || topSy < -360 || baseSy > height + TILE_H) continue;
 
       if (cota > 0 && !inCave && !tile.isWater) {
         ctx.beginPath();
@@ -5495,14 +5859,42 @@ function gameLoop(time) {
         ctx.fill();
       }
 
-      ctx.beginPath();
-      ctx.moveTo(baseSx, topSy - TILE_H / 2);
-      ctx.lineTo(baseSx + TILE_W / 2, topSy);
-      ctx.lineTo(baseSx, topSy + TILE_H / 2);
-      ctx.lineTo(baseSx - TILE_W / 2, topSy);
-      ctx.closePath();
-      ctx.fillStyle = tile.color;
-      ctx.fill();
+      if (!inCave && tile.isWater) {
+        drawWaterTile(baseSx, topSy, tile, x, y, time);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(baseSx, topSy - TILE_H / 2);
+        ctx.lineTo(baseSx + TILE_W / 2, topSy);
+        ctx.lineTo(baseSx, topSy + TILE_H / 2);
+        ctx.lineTo(baseSx - TILE_W / 2, topSy);
+        ctx.closePath();
+        ctx.fillStyle = tile.color;
+        ctx.fill();
+        // Textura pictórica del suelo: manchas y grano deterministas
+        if (!inCave) {
+          const gSeed = hash(x * 9 + 3, y * 7 - 5);
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(baseSx, topSy - TILE_H / 2); ctx.lineTo(baseSx + TILE_W / 2, topSy);
+          ctx.lineTo(baseSx, topSy + TILE_H / 2); ctx.lineTo(baseSx - TILE_W / 2, topSy); ctx.closePath(); ctx.clip();
+          for (let gi = 0; gi < 3; gi++) {
+            const gs = hash(x + gi * 23, y - gi * 19);
+            ctx.fillStyle = gs > 0.5 ? 'rgba(246,225,180,0.10)' : 'rgba(16,22,14,0.13)';
+            ctx.beginPath();
+            ctx.ellipse(baseSx + (gs - 0.5) * 72, topSy + (hash(y + gi, x) - 0.5) * 30, 13 + gs * 20, 5 + gs * 7, gs, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (cota >= 3) { // estratos en ladera
+            ctx.strokeStyle = 'rgba(30,24,18,0.28)'; ctx.lineWidth = 1.6;
+            for (let li = 0; li < 2; li++) {
+              const ly = topSy - 10 + li * 15 + gSeed * 6;
+              ctx.beginPath(); ctx.moveTo(baseSx - 42, ly + 8);
+              ctx.quadraticCurveTo(baseSx, ly - 6, baseSx + 42, ly + 8); ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      }
 
       // Tratamiento low-poly específico para la cueva: roca facetada, vetas y fragmentos de piedra.
       // Todo es decoración determinista; no modifica el mapa, las colisiones ni el movimiento.
@@ -5613,38 +6005,19 @@ function gameLoop(time) {
             drawAnimeSprite(ctx, grassKind, baseSx + (facetSeed - 0.93) * 160, topSy + 9, 24 + facetSeed * 12, facetSeed > 0.94, null);
           }
         }
-        // Montañas con forma de montaña: pico triangular con cresta y ladera en sombra.
-        if (cota >= 4 && facetSeed > 0.35) {
-          ctx.save(); ctx.strokeStyle = 'rgba(24,20,16,0.4)'; ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(baseSx - 22 + facetSeed * 14, topSy - 6);
-          ctx.lineTo(baseSx - 8, topSy + 2); ctx.lineTo(baseSx - 14 + facetSeed * 20, topSy + 12);
-          ctx.moveTo(baseSx + 6, topSy - 10); ctx.lineTo(baseSx + 16, topSy + 4);
-          ctx.stroke(); ctx.restore();
-        }
+        // Macizos modelados: se encolan y se dibujan por profundidad con fauna/jugador,
+        // elevándose por encima del personaje como en la vida real.
         const frontEdge = getProceduralTile(x + 1, y + 1).cota < cota || getProceduralTile(x + 1, y).cota < cota || getProceduralTile(x, y + 1).cota < cota;
-        if (cota >= 5 && (frontEdge || cota >= 7)) {
-          const peakH = 30 + (cota - 5) * 24 + facetSeed * 12;
-          ctx.save();
-          ctx.beginPath(); // ladera iluminada
-          ctx.moveTo(baseSx - 38, topSy + 16); ctx.lineTo(baseSx - 6, topSy - peakH); ctx.lineTo(baseSx + 4, topSy + 16); ctx.closePath();
-          ctx.fillStyle = cota >= 7 ? '#dfe9ec' : (cota >= 6 ? '#6a6258' : '#7d7261'); ctx.fill();
-          ctx.beginPath(); // ladera en sombra
-          ctx.moveTo(baseSx - 6, topSy - peakH); ctx.lineTo(baseSx + 40, topSy + 16); ctx.lineTo(baseSx + 4, topSy + 16); ctx.closePath();
-          ctx.fillStyle = cota >= 7 ? '#aebfc6' : (cota >= 6 ? '#3c372f' : '#4c463c'); ctx.fill();
-          if (cota >= 6) { // nieve en la cresta
-            ctx.beginPath();
-            ctx.moveTo(baseSx - 16, topSy - peakH + 17); ctx.lineTo(baseSx - 6, topSy - peakH); ctx.lineTo(baseSx + 5, topSy - peakH + 15);
-            ctx.lineTo(baseSx - 1, topSy - peakH + 10); ctx.lineTo(baseSx - 7, topSy - peakH + 14); ctx.closePath();
-            ctx.fillStyle = '#eef4f6'; ctx.fill();
-          }
-          ctx.strokeStyle = 'rgba(20,16,12,0.35)'; ctx.lineWidth = 1;
-          ctx.beginPath(); ctx.moveTo(baseSx - 6, topSy - peakH); ctx.lineTo(baseSx + 2, topSy + 8); ctx.stroke();
-          ctx.restore();
-          // Pico pictórico en cumbres y murallones escogidos
-          if ((cota >= 7 && facetSeed > 0.12) || (cota === 6 && facetSeed > 0.55)) {
-            drawAnimeSprite(ctx, 'montana', baseSx, topSy + 20, 104 + (cota - 6) * 30, facetSeed > 0.7, null);
-          }
+        let isPeakAnchor = cota >= 5;
+        if (isPeakAnchor) {
+          for (let ndx = -2; ndx <= 2 && isPeakAnchor; ndx += 2)
+            for (let ndy = -2; ndy <= 2; ndy += 2)
+              if ((ndx || ndy) && (getProceduralTile(x + ndx, y + ndy).cota > cota ||
+                  (getProceduralTile(x + ndx, y + ndy).cota === cota && hash((x + ndx) * 3, (y + ndy) * 3) > hash(x * 3, y * 3)))) isPeakAnchor = false;
+        }
+        if (isPeakAnchor || (cota === 4 && frontEdge && facetSeed > 0.72)) {
+          const mSx = baseSx, mBase = topSy + 20, mCota = cota, mSeed = facetSeed, mX = x, mY = y;
+          frameDrawables.push({ depth: x + y, draw: () => drawMountainMassif(mSx, mBase, mCota, mSeed, mX, mY, time, player.worldX + player.worldY) });
         }
       }
 
@@ -5659,14 +6032,22 @@ function gameLoop(time) {
           else if (propSeed > 0.945) { prop = 'roble'; propH = 104; }
           else if (propSeed > 0.922) { prop = 'roca'; propH = 52; }
           else { prop = 'arbusto-bayas'; propH = 46; }
-          ctx.fillStyle = 'rgba(0,0,0,0.25)';
-          ctx.beginPath(); ctx.ellipse(baseSx, topSy + 6, propH * 0.32, propH * 0.10, 0, 0, Math.PI * 2); ctx.fill();
-          drawAnimeSprite(ctx, prop, baseSx, topSy + 8, propH, propSeed > 0.93, null);
+          const pSx = baseSx, pSy = topSy, pName = prop, pH = propH, pFlip = propSeed > 0.93;
+          frameDrawables.push({ depth: x + y + 0.15, draw: () => {
+            ctx.fillStyle = 'rgba(0,0,0,0.25)';
+            ctx.beginPath(); ctx.ellipse(pSx, pSy + 6, pH * 0.32, pH * 0.10, 0, 0, Math.PI * 2); ctx.fill();
+            drawAnimeSprite(ctx, pName, pSx, pSy + 8, pH, pFlip, null);
+          } });
         }
       }
 
-      ctx.strokeStyle = inCave ? 'rgba(0,0,0,0.48)' : (cota >= 6 ? 'rgba(255,255,255,0.12)' : 'rgba(31,42,27,0.12)');
-      ctx.stroke();
+      if (!tile.isWater) {
+        ctx.strokeStyle = inCave ? 'rgba(0,0,0,0.48)' : (cota >= 6 ? 'rgba(255,255,255,0.10)' : 'rgba(31,42,27,0.10)');
+        ctx.beginPath();
+        ctx.moveTo(baseSx, topSy - TILE_H / 2); ctx.lineTo(baseSx + TILE_W / 2, topSy);
+        ctx.lineTo(baseSx, topSy + TILE_H / 2); ctx.lineTo(baseSx - TILE_W / 2, topSy); ctx.closePath();
+        ctx.stroke();
+      }
     }
   }
 
@@ -5755,55 +6136,42 @@ function gameLoop(time) {
     ctx.restore();
   }
 
-  // Ordenar y renderizar fauna exterior según profundidad isométrica (worldX + worldY)
-  const sortedFauna = (!inCave && typeof FAUNA !== 'undefined')
-    ? [...FAUNA].sort((a, b) => (a.worldX + a.worldY) - (b.worldX + b.worldY))
-    : [];
-
-  const playerDepth = player.worldX + player.worldY;
-  let fIdx = 0;
-
+  // Dibujo por profundidad real: macizos, props, fauna y jugador comparten orden.
+  // Una montaña al sur tapa al personaje; al norte queda detrás, como en la vida real.
+  const sortedFauna = (!inCave && typeof FAUNA !== 'undefined') ? FAUNA : [];
   const isFaunaVisible = (an) => {
     let d = Math.hypot(an.worldX - player.worldX, an.worldY - player.worldY);
     return d < 15 || STATE.explored.has(Math.floor(an.worldX) + "," + Math.floor(an.worldY));
   };
-
-  // 1. Fauna detrás del jugador
-  while (fIdx < sortedFauna.length && (sortedFauna[fIdx].worldX + sortedFauna[fIdx].worldY) <= playerDepth) {
-    let animal = sortedFauna[fIdx];
-    if (isFaunaVisible(animal)) {
-      drawAnimal(ctx, animal, camX, camY, cx, cy, time);
+  const entities = inCave ? [] : [...frameDrawables];
+  sortedFauna.forEach(animal => {
+    if (!isFaunaVisible(animal)) return;
+    entities.push({ depth: animal.worldX + animal.worldY + 0.3, draw: () => drawAnimal(ctx, animal, camX, camY, cx, cy, time) });
+  });
+  entities.push({ depth: player.worldX + player.worldY + 0.35, draw: () => {
+    // Reflejo en el agua cercana (antes del cuerpo)
+    if (!inCave && nearWater(player.worldX, player.worldY)) {
+      const pose = player.attack && player.attack.isAttacking ? 'jugador-ataque' : (player.isMoving ? 'jugador-camina' : 'jugador-idle');
+      drawWaterReflection(pose, cx, cy - player.z, 82, Math.cos(player.angle) < 0, time);
     }
-    fIdx++;
-  }
-
-  // 2. Jugador (sombra e ilustración 2.5D con animación de puñetazo y arco)
-  if (inWater) {
-    let ripple = Math.sin(time * 0.008) * 3;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy - player.z + 5, 18 + ripple, 9 + ripple * 0.5, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  } else {
-    let shadowScale = Math.max(0.4, 1 - (player.z / 80));
-    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath();
-    ctx.ellipse(cx, cy, 20 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  let pSkin = (SKIN_TONES[STATE.skinIdx] && SKIN_TONES[STATE.skinIdx].hex) || '#cf9f7c';
-  let pCloth = STATE.gear['pecho'] ? '#4d3d2e' : (STATE.gear['pantalon'] ? '#7a5a41' : 'transparent');
-  drawHumanoid(ctx, cx, cy, player.z, pSkin, pCloth, player.isMoving, player.angle, time, inWater, { ...player.attack, hurtFlash: player.hurtFlashTimer > 0 }, { sprite: true, height: 82, custom: true });
-
-  // 3. Fauna delante del jugador
-  while (fIdx < sortedFauna.length) {
-    let animal = sortedFauna[fIdx];
-    if (isFaunaVisible(animal)) {
-      drawAnimal(ctx, animal, camX, camY, cx, cy, time);
+    if (inWater) {
+      let ripple = Math.sin(time * 0.008) * 3;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - player.z + 5, 18 + ripple, 9 + ripple * 0.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      let shadowScale = Math.max(0.4, 1 - (player.z / 80));
+      ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.beginPath();
+      ctx.ellipse(cx, cy, 20 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
-    fIdx++;
-  }
+    let pSkin = (SKIN_TONES[STATE.skinIdx] && SKIN_TONES[STATE.skinIdx].hex) || '#cf9f7c';
+    let pCloth = STATE.gear['pecho'] ? '#4d3d2e' : (STATE.gear['pantalon'] ? '#7a5a41' : 'transparent');
+    drawHumanoid(ctx, cx, cy, player.z, pSkin, pCloth, player.isMoving, player.angle, time, inWater, { ...player.attack, hurtFlash: player.hurtFlashTimer > 0 }, { sprite: true, height: 82, custom: true });
+  } });
+  entities.sort((a, b) => a.depth - b.depth).forEach(e => e.draw());
 
   if (inCave) {
     if (!window.__darkOverlay) window.__darkOverlay = document.createElement('canvas');
@@ -5943,6 +6311,11 @@ function gameLoop(time) {
 
   requestAnimationFrame(gameLoop);
 }
+window.__game8000 = { get STATE() { return STATE; }, get player() { return player; },
+  get inCave() { return inCave; }, set inCave(v) { inCave = v; },
+  getTile: (x, y) => getProceduralTile(x, y), saveGame, readSaveRaw, continueGame,
+  teleport: (x, y, cave) => { player.worldX = x; player.worldY = y; if (typeof cave === 'boolean') inCave = cave;
+    for (let ex = Math.floor(x) - 26; ex < x + 26; ex++) for (let ey = Math.floor(y) - 26; ey < y + 26; ey++) STATE.explored.add(ex + "," + ey); } };
 </script>
 
 <script type="module">
