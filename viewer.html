@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>8000 A.C. — Visor de Recursos 3D</title>
+<meta name="description" content="Visor 3D de recursos de 8000 A.C., RPG de supervivencia neolítico.">
+<meta name="theme-color" content="#171310">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<meta property="og:title" content="8000 A.C. — Visor de Recursos 3D">
+<meta property="og:image" content="./favicon.svg">
+
+  <style>
+    :root {
+      --bg-dark: #12100d;
+      --panel-bg: rgba(22, 19, 15, 0.94);
+      --border-gold: #735e40;
+      --text-gold: #d7b477;
+      --text-muted: #9e8e79;
+      --accent: #e09338;
+      --blood: #8c2a1e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { background-color: var(--bg-dark); color: #fff; overflow: hidden; width: 100vw; height: 100vh; }
+    #canvas-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; z-index: 1; }
+    
+    /* Top Bar */
+    .top-bar {
+      position: absolute; top: 16px; left: 20px; z-index: 10;
+      background: var(--panel-bg); border: 1px solid var(--border-gold);
+      padding: 10px 18px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+      display: flex; align-items: center; gap: 14px;
+    }
+    .top-bar h1 { font-size: 1.1rem; color: var(--text-gold); text-transform: uppercase; letter-spacing: 2px; }
+    .badge { background: #262017; border: 1px solid var(--border-gold); padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; color: var(--text-muted); }
+    
+    /* Left Controls Panel */
+    .controls-panel {
+      position: absolute; top: 80px; left: 20px; z-index: 10; width: 280px;
+      background: var(--panel-bg); border: 1px solid var(--border-gold);
+      border-radius: 8px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .panel-section-title { font-size: 0.8rem; text-transform: uppercase; color: var(--text-gold); letter-spacing: 1.5px; border-bottom: 1px solid #33281c; padding-bottom: 6px; }
+    
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn {
+      background: #242019; border: 1px solid #4a3e2e; color: #d0c4b2;
+      padding: 7px 10px; font-size: 0.8rem; border-radius: 5px; cursor: pointer;
+      transition: all 0.2s ease; text-align: center;
+    }
+    .btn:hover { background: #3d3324; border-color: var(--text-gold); color: #fff; }
+    .btn.active { background: var(--text-gold); color: #18130a; font-weight: bold; border-color: var(--text-gold); }
+    
+    .toggle-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #cfc5b4; }
+    .toggle-row input[type="checkbox"] { accent-color: var(--text-gold); cursor: pointer; width: 16px; height: 16px; }
+    
+    /* Bottom Info Bar */
+    .stats-card {
+      position: absolute; bottom: 20px; left: 20px; z-index: 10;
+      background: var(--panel-bg); border: 1px solid var(--border-gold);
+      border-radius: 8px; padding: 10px 16px; font-size: 0.8rem; color: var(--text-muted);
+      display: flex; gap: 18px; box-shadow: 0 6px 20px rgba(0,0,0,0.6);
+    }
+    .stats-card span b { color: var(--text-gold); font-family: monospace; }
+    
+    /* Loading overlay */
+    #loading {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(10, 8, 6, 0.95); z-index: 100;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      gap: 16px; transition: opacity 0.4s ease;
+    }
+    .spinner { width: 44px; height: 44px; border: 3px solid #382d20; border-top-color: var(--text-gold); border-radius: 50%; animation: spin 1s infinite linear; }
+    @keyframes spin { 100% { transform: rotate(360deg); } }
+    #loading-text { color: var(--text-gold); font-size: 0.95rem; letter-spacing: 2px; }
+    #error-box { display: none; background: #26110e; border: 1px solid var(--blood); padding: 16px; border-radius: 8px; max-width: 450px; text-align: center; }
+    #error-box h3 { color: #e65b4c; margin-bottom: 8px; font-size: 1rem; }
+    #error-box p { color: #d9c4b8; font-size: 0.8rem; margin-bottom: 12px; font-family: monospace; }
+    
+    .hud-hint {
+      position: absolute; bottom: 20px; right: 20px; z-index: 10;
+      background: rgba(18, 15, 12, 0.85); border: 1px solid #4a3e2e;
+      padding: 8px 14px; border-radius: 6px; font-size: 0.75rem; color: var(--text-muted);
+      line-height: 1.4; text-align: right; pointer-events: none;
+    }
+  
+    /* P1 · identidad rupestre compartida */
+    :root { --bg-dark:#171310; --panel-bg:rgba(33,26,19,.94); --border-gold:#5d4a33; --text-gold:#ebd3be; --text-muted:#bfa888; --accent:#d96c3f; --blood:#9c3520; }
+    * { font-family: Georgia, "Times New Roman", serif; }
+    .top-bar, .controls-panel, .stats-card { border-radius: 16px 5px 16px 5px / 5px 16px 5px 16px; }
+    .top-bar h1 { font-variant: small-caps; letter-spacing: 3px; border-bottom: 2px solid #b84226; }
+    .btn { border-radius: 10px 3px 10px 3px; font-variant: small-caps; }
+    .btn.active { background:#b84226; color:#fff7ea; border-color:#ebd3be; }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./public/vendor/three/three.module.js",
+        "three/addons/": "./public/vendor/three/"
+      }
+    }
+  </script>
+</head>
+<body>
+
+  <div id="loading">
+    <div class="spinner" id="loading-spinner"></div>
+    <div id="loading-text">CARGANDO MOTOR THREE.JS Y MODELO 3D...</div>
+    <div id="error-box">
+      <h3>Error de Carga</h3>
+      <p id="error-msg">No se pudo cargar el modelo.</p>
+      <button class="btn" onclick="location.reload()">Reintentar</button>
+    </div>
+  </div>
+
+  <div class="top-bar">
+    <h1>8000 A.C.</h1>
+    <span class="badge">Visor 3D de Recursos</span>
+    <span class="badge" id="model-name-badge">base_humanoid.gltf</span>
+    <a href="./index.html" class="btn" style="text-decoration: none; margin-left: 10px; display: inline-flex; align-items: center; gap: 4px; color: var(--text-gold); border-color: var(--border-gold);">Ir al Juego</a>
+  </div>
+
+  <div class="controls-panel">
+    <div class="panel-section-title">Vistas de Cámara</div>
+    <div class="btn-group">
+      <button class="btn active" id="btn-iso" onclick="setView('iso')">Isométrica</button>
+      <button class="btn" id="btn-front" onclick="setView('front')">Frontal</button>
+      <button class="btn" id="btn-side" onclick="setView('side')">Perfil</button>
+      <button class="btn" id="btn-top" onclick="setView('top')">Cenital</button>
+    </div>
+
+    <div class="panel-section-title">Ambiente e Iluminación</div>
+    <div class="btn-group">
+      <button class="btn active" id="btn-light-day" onclick="setLighting('day')">Día Estepario</button>
+      <button class="btn" id="btn-light-cave" onclick="setLighting('cave')">Fuego Cueva</button>
+      <button class="btn" id="btn-light-sunset" onclick="setLighting('sunset')">Ocaso</button>
+      <button class="btn" id="btn-light-studio" onclick="setLighting('studio')">Estudio Neutro</button>
+    </div>
+
+    <div class="panel-section-title">Inspección de Malla</div>
+    <div class="toggle-row">
+      <span>Ver Esqueleto (Bones)</span>
+      <input type="checkbox" id="chk-skeleton" onchange="toggleSkeleton(this.checked)">
+    </div>
+    <div class="toggle-row">
+      <span>Modo Alambre (Wireframe)</span>
+      <input type="checkbox" id="chk-wire" onchange="toggleWireframe(this.checked)">
+    </div>
+    <div class="toggle-row">
+      <span>Rotación Automática</span>
+      <input type="checkbox" id="chk-autorotate" onchange="toggleAutoRotate(this.checked)">
+    </div>
+    <div class="toggle-row">
+      <span>Rejilla de Suelo</span>
+      <input type="checkbox" id="chk-grid" checked onchange="toggleGrid(this.checked)">
+    </div>
+  </div>
+
+  <div class="stats-card">
+    <span>Triángulos: <b id="stat-tris">0</b></span>
+    <span>Vértices: <b id="stat-verts">0</b></span>
+    <span>Huesos: <b id="stat-bones">0</b></span>
+    <span>Altura: <b id="stat-height">1.75 m</b></span>
+  </div>
+
+  <div class="hud-hint">
+    [Clic Izq + Arrastrar] Orbitar cámara<br>
+    [Clic Der + Arrastrar] Desplazar (Pan)<br>
+    [Rueda del Ratón] Zoom
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    let scene, camera, renderer, controls;
+    let currentModel = null, skeletonHelper = null, gridHelper = null;
+    let hemiLight, dirLight, pointLight;
+
+    const MODEL_PATH = './public/assets/models/characters/base_humanoid.gltf';
+
+    function showError(err) {
+      document.getElementById('loading-spinner').style.display = 'none';
+      document.getElementById('loading-text').style.display = 'none';
+      const box = document.getElementById('error-box');
+      box.style.display = 'block';
+      document.getElementById('error-msg').innerText = err.message || err;
+    }
+
+    function init() {
+      try {
+        const container = document.getElementById('canvas-container');
+
+        // Escena y Niebla
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x13110e);
+        scene.fog = new THREE.Fog(0x13110e, 10, 30);
+
+        // Cámara
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(2.8, 2.5, 3.2);
+
+        // Renderer
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        container.appendChild(renderer.domElement);
+
+        // Controles orbitales
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.target.set(0, 0.9, 0);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.maxPolarAngle = Math.PI / 2 + 0.05;
+        controls.minDistance = 0.8;
+        controls.maxDistance = 15;
+
+        // Suelo con sombras
+        const floorGeo = new THREE.PlaneGeometry(30, 30);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x181410, roughness: 0.9, metalness: 0.1 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        // Rejilla de suelo con acento prehistórico
+        gridHelper = new THREE.GridHelper(10, 20, 0xd7b477, 0x33281c);
+        gridHelper.position.y = 0.001;
+        scene.add(gridHelper);
+
+        // Luces
+        setupLights();
+
+        // Carga del modelo
+        loadModel(MODEL_PATH);
+
+        // Eventos
+        window.addEventListener('resize', onWindowResize);
+        animate();
+      } catch (e) {
+        showError(e);
+      }
+    }
+
+    function setupLights() {
+      hemiLight = new THREE.HemisphereLight(0xffeedd, 0x221a14, 0.9);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xfff3db, 1.8);
+      dirLight.position.set(4, 7, 5);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.bias = -0.0005;
+      scene.add(dirLight);
+
+      pointLight = new THREE.PointLight(0xff6b22, 0, 8);
+      pointLight.position.set(0, 0.5, 0.8);
+      scene.add(pointLight);
+    }
+
+    function loadModel(path) {
+      const loader = new GLTFLoader();
+      loader.load(path, (gltf) => {
+        try {
+          currentModel = gltf.scene;
+
+          let totalTris = 0;
+          let totalVerts = 0;
+          let boneCount = 0;
+
+          currentModel.traverse((node) => {
+            if (node.isMesh) {
+              node.castShadow = true;
+              node.receiveShadow = true;
+              if (node.geometry) {
+                const geo = node.geometry;
+                totalVerts += geo.attributes.position.count;
+                totalTris += geo.index ? (geo.index.count / 3) : (geo.attributes.position.count / 3);
+              }
+            }
+            if (node.isBone) boneCount++;
+          });
+
+          // Actualizar estadísticas HUD
+          document.getElementById('stat-tris').innerText = Math.round(totalTris);
+          document.getElementById('stat-verts').innerText = totalVerts;
+          document.getElementById('stat-bones').innerText = boneCount;
+
+          scene.add(currentModel);
+
+          // Skeleton helper
+          skeletonHelper = new THREE.SkeletonHelper(currentModel);
+          skeletonHelper.material.linewidth = 2;
+          skeletonHelper.visible = false;
+          scene.add(skeletonHelper);
+
+          // Ocultar pantalla de carga
+          const loadingEl = document.getElementById('loading');
+          loadingEl.style.opacity = '0';
+          setTimeout(() => loadingEl.style.display = 'none', 400);
+        } catch (e) {
+          showError(e);
+        }
+      }, undefined, (err) => {
+        console.error("Error al cargar GLB:", err);
+        showError(err);
+      });
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Funciones globales expuestas al DOM
+    window.setView = function(type) {
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (['btn-iso', 'btn-front', 'btn-side', 'btn-top'].includes(b.id)) b.classList.remove('active');
+      });
+      document.getElementById('btn-' + type).classList.add('active');
+
+      switch (type) {
+        case 'iso':
+          camera.position.set(2.8, 2.5, 3.2);
+          controls.target.set(0, 0.9, 0);
+          break;
+        case 'front':
+          camera.position.set(0, 1.0, 3.5);
+          controls.target.set(0, 0.9, 0);
+          break;
+        case 'side':
+          camera.position.set(3.5, 1.0, 0);
+          controls.target.set(0, 0.9, 0);
+          break;
+        case 'top':
+          camera.position.set(0.01, 4.5, 0);
+          controls.target.set(0, 0.9, 0);
+          break;
+      }
+    };
+
+    window.setLighting = function(mode) {
+      document.querySelectorAll('.btn-group button').forEach(b => {
+        if (['btn-light-day', 'btn-light-cave', 'btn-light-sunset', 'btn-light-studio'].includes(b.id)) b.classList.remove('active');
+      });
+      document.getElementById('btn-light-' + mode).classList.add('active');
+
+      if (mode === 'day') {
+        scene.background.set(0x13110e);
+        scene.fog.color.set(0x13110e);
+        hemiLight.color.set(0xffeedd);
+        hemiLight.intensity = 0.9;
+        dirLight.color.set(0xfff3db);
+        dirLight.intensity = 1.8;
+        pointLight.intensity = 0;
+      } else if (mode === 'cave') {
+        scene.background.set(0x080605);
+        scene.fog.color.set(0x080605);
+        hemiLight.color.set(0x110b08);
+        hemiLight.intensity = 0.3;
+        dirLight.color.set(0x3d281a);
+        dirLight.intensity = 0.4;
+        pointLight.color.set(0xff6014);
+        pointLight.intensity = 6.5;
+      } else if (mode === 'sunset') {
+        scene.background.set(0x1f110c);
+        scene.fog.color.set(0x1f110c);
+        hemiLight.color.set(0x944a2b);
+        hemiLight.intensity = 0.7;
+        dirLight.color.set(0xff7336);
+        dirLight.intensity = 2.4;
+        pointLight.intensity = 0;
+      } else if (mode === 'studio') {
+        scene.background.set(0x1e1e1e);
+        scene.fog.color.set(0x1e1e1e);
+        hemiLight.color.set(0xffffff);
+        hemiLight.intensity = 1.0;
+        dirLight.color.set(0xffffff);
+        dirLight.intensity = 1.5;
+        pointLight.intensity = 0;
+      }
+    };
+
+    window.toggleSkeleton = function(show) {
+      if (skeletonHelper) skeletonHelper.visible = show;
+    };
+
+    window.toggleWireframe = function(show) {
+      if (!currentModel) return;
+      currentModel.traverse((node) => {
+        if (node.isMesh && node.material) {
+          node.material.wireframe = show;
+        }
+      });
+    };
+
+    window.toggleAutoRotate = function(enable) {
+      controls.autoRotate = enable;
+      controls.autoRotateSpeed = 2.0;
+    };
+
+    window.toggleGrid = function(show) {
+      if (gridHelper) gridHelper.visible = show;
+    };
+
+    init();
+  </script>
+</body>
+</html>
