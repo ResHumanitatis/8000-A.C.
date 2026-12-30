@@ -1490,6 +1490,33 @@
     #touch-attack { bottom:calc(136px + env(safe-area-inset-bottom)); }
     #touch-jump { bottom:calc(218px + env(safe-area-inset-bottom)); }
   }
+
+  /* === Un jugador fuerte + huellas (Fase 1 sin servidor) === */
+  #objective-panel{position:absolute;left:16px;top:16px;z-index:34;max-width:340px;padding:12px 14px;border:1px solid rgba(201,138,61,.75);border-radius:14px 5px 14px 6px;background:rgba(18,13,9,.82);color:#f3e3cb;box-shadow:0 12px 30px rgba(0,0,0,.5);pointer-events:none}
+  #objective-panel .obj-kicker{font-family:var(--display-font);font-variant:small-caps;letter-spacing:2px;color:#e8b477;font-size:.78rem}
+  #objective-panel .obj-title{font-family:var(--display-font);font-variant:small-caps;font-size:1.08rem;margin:2px 0}
+  #objective-panel .obj-text{font-size:.9rem;line-height:1.35;color:#e6d2b8}
+  #clan-panel{position:absolute;inset:0;z-index:90;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(5,4,3,.78);backdrop-filter:blur(4px)}
+  #clan-panel.active{display:flex}
+  .clan-card{width:min(680px,100%);max-height:calc(100dvh - 28px);overflow-y:auto;padding:20px;border:1px solid var(--ochre,#c98a3d);border-radius:18px 6px 18px 7px;background:var(--stone-noise),linear-gradient(160deg,#2c2318,#17120d);color:#f3e3cb;box-shadow:0 24px 60px rgba(0,0,0,.75)}
+  .clan-card h2{font-family:var(--display-font);font-variant:small-caps;letter-spacing:2px;margin:0 40px 6px 0}
+  .clan-card h3{font-family:var(--display-font);font-variant:small-caps;letter-spacing:1.5px;color:#e8b477;margin:18px 0 8px}
+  .clan-card p{line-height:1.45;color:#e6d2b8}
+  .clan-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .clan-card button,.clan-card select{min-height:48px;padding:10px 14px;border:1px solid #6b543a;border-radius:12px 4px 12px 5px;background:linear-gradient(180deg,#3d2f1f,#241b12);color:#f3e3cb;font-family:var(--display-font);font-variant:small-caps;letter-spacing:1px;cursor:pointer}
+  .clan-card button.primary{background:linear-gradient(180deg,#7a4a22,#4a2c14);border-color:#e8b477}
+  .clan-card textarea{width:100%;min-height:74px;box-sizing:border-box;padding:10px;border:1px solid #6b543a;border-radius:10px;background:#120e0a;color:#f3e3cb}
+  .clan-close{float:right;width:48px}
+  .clan-note{font-size:.88rem;opacity:.9}
+  #shared-panel{display:none;flex-direction:column;align-items:center;gap:10px;margin-top:16px;z-index:7;padding:14px 16px;max-width:min(620px,92vw);border:1px solid rgba(201,138,61,.8);border-radius:16px 6px;background:rgba(18,13,9,.88);color:#f3e3cb;text-align:center}
+  #shared-panel .save-row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  #shared-panel button{min-height:52px;padding:12px 18px;border:1px solid #c98a3d;border-radius:12px 4px;background:linear-gradient(180deg,#3d2f1f,#241b12);color:#f3e3cb;font-family:var(--display-font);font-variant:small-caps;cursor:pointer}
+  @media (max-width:820px){
+    #objective-panel{left:68px;top:calc(10px + env(safe-area-inset-top));right:112px;max-width:none;padding:8px 10px}
+    #objective-panel .obj-title{font-size:.95rem}#objective-panel .obj-text{font-size:.8rem}
+    #game-notifications{top:calc(118px + env(safe-area-inset-top))!important}
+    .clan-card{padding:16px}.clan-row button{flex:1 1 42%}
+  }
 </style>
 </head>
 <body>
@@ -1497,7 +1524,7 @@
 <div id="global-tooltip"><h4 id="tt-name">Objeto</h4><div class="tt-stats" id="tt-stats">Armadura: 0</div><div class="tt-desc" id="tt-desc">Desc</div></div>
 
 <div id="screen-loading" class="screen"><h1 style="margin-bottom:18px;">8000 A.C.</h1><div class="spinner"></div><div class="loading-text" id="loading-msg">Generando...</div></div>
-<div id="screen-intro" class="screen active"><img class="anime-hero" src="./public/assets/anime/jugador-idle.svg" alt="Superviviente neolítico"><div id="intro-msg" class="cinematic-text"></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><button class="skip-btn" id="btn-skip-intro" onclick="skipIntro()">Saltar Cinemática</button></div>
+<div id="screen-intro" class="screen active"><img class="anime-hero" src="./public/assets/anime/jugador-idle.svg" alt="Superviviente neolítico"><div id="intro-msg" class="cinematic-text"></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><div id="shared-panel"><div id="shared-info"></div><div class="save-row"><button type="button" onclick="acceptSharedPlace()">Ir a ese lugar</button><button type="button" onclick="createAtSharedPlace()">Crear partida allí</button><button type="button" onclick="dismissSharedPlace()">Ignorar enlace</button></div></div><button class="skip-btn" id="btn-skip-intro" onclick="skipIntro()">Saltar Cinemática</button></div>
 
 <div id="screen-biome" class="screen">
   <h1>Elige tu Cuna</h1>
@@ -1652,6 +1679,36 @@
 
 <div id="screen-game" class="screen">
   <div id="game-notifications"></div>
+  <div id="objective-panel" aria-live="polite"><div class="obj-kicker">Objetivo</div><div class="obj-title" id="objective-title">Despierta</div><div class="obj-text" id="objective-text"></div></div>
+  <div id="clan-panel" role="dialog" aria-label="Clan, huellas y compartir">
+    <div class="clan-card">
+      <button type="button" class="clan-close" onclick="toggleClanPanel(false)" aria-label="Cerrar">✕</button>
+      <h2>Clan y huellas</h2>
+      <p class="clan-note">Un jugador fuerte, con memoria compartible. Hoy no hay servidor: tus huellas viajan en tu guardado y en los enlaces que compartes. Las marcas del clan antiguo son del mundo, no jugadores reales.</p>
+      <h3>Dejar tu huella</h3>
+      <div class="clan-row">
+        <select id="mark-type" aria-label="Tipo de marca"><option value="huella">Huella</option><option value="hoguera">Hoguera</option><option value="piedra">Piedra con mensaje</option></select>
+        <select id="mark-phrase" aria-label="Mensaje cerrado"></select>
+        <button type="button" class="primary" onclick="leavePlayerMark()">Dejar aquí</button>
+      </div>
+      <p class="clan-note" id="mark-count"></p>
+      <h3>Compartir este lugar</h3>
+      <div class="clan-row"><button type="button" class="primary" onclick="sharePlace()">Compartir lugar</button><button type="button" onclick="downloadPostal()">Postal para redes</button></div>
+      <textarea id="share-link" readonly aria-label="Enlace del lugar" placeholder="Aquí aparecerá el enlace"></textarea>
+      <h3>Reto diario</h3>
+      <p id="daily-text"></p>
+      <div class="clan-row"><button type="button" onclick="shareDaily()">Compartir resultado</button></div>
+      <h3>Exportar / importar partida</h3>
+      <p class="clan-note">Pasa tu avance entre móvil y PC sin cuentas. Importar sustituye la partida actual y pedirá confirmación.</p>
+      <textarea id="save-code" aria-label="Código de partida" placeholder="Código de partida"></textarea>
+      <div class="clan-row">
+        <button type="button" onclick="exportSaveCode()">Exportar código</button>
+        <button type="button" onclick="downloadSaveFile()">Descargar archivo</button>
+        <button type="button" onclick="importSaveCode()">Importar código</button>
+        <label style="display:inline-flex"><input type="file" id="save-file" accept=".json,.txt" style="display:none" onchange="importSaveFile(event)"><button type="button" onclick="document.getElementById('save-file').click()">Importar archivo</button></label>
+      </div>
+    </div>
+  </div>
   <div id="save-toast" aria-live="polite"></div>
   <canvas id="gameCanvas" ondragover="allowDrop(event)" ondrop="dropToWorld(event)" onmousedown="handleCanvasMouseDown(event)" oncontextmenu="handleRightClick(event)"></canvas>
   <div id="minimap-container"><canvas id="minimapCanvas" width="160" height="160"></canvas></div>
@@ -1800,6 +1857,8 @@
       <button type="button" onclick="toggleTouchPause(); toggleMap()">Mapa</button>
       <button type="button" onclick="toggleTouchPause(); TransformTable.toggleUI()">Taller</button>
       <button type="button" onclick="saveGame('manual'); toggleTouchPause()">Guardar avance</button>
+      <button type="button" onclick="toggleTouchPause(false); toggleClanPanel(true)">Clan y huellas</button>
+      <button type="button" onclick="toggleTouchPause(false); sharePlace()">Compartir este lugar</button>
       <button type="button" onclick="deleteSaveAndRestart()">Borrar partida guardada</button>
     </div>
   </div>
@@ -1817,6 +1876,7 @@
       <div class="hud-menu-row">
         <button class="inv-btn-hud" onclick="toggleInventory()">Ficha</button>
         <button class="inv-btn-hud" onclick="toggleMap()">Mapa</button>
+        <button class="inv-btn-hud" onclick="toggleClanPanel(true)">Clan</button>
         <button class="inv-btn-hud" onclick="TransformTable.toggleUI()" style="border-color: #c49a5b; color: #ebd3be;">Taller <svg class="pictogram" viewBox="0 0 64 64" fill="none" stroke="#c98a3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 22c10-8 24-10 36-4l-4 10c-8-4-18-3-26 3z"/><path d="M30 28 L18 56"/></svg></button>
       </div>
     </div>
@@ -1980,7 +2040,9 @@ window.addEventListener('keydown', e => {
   }
   if(!document.getElementById('screen-game').classList.contains('active')) return;
   if(e.key === 'i' || e.key === 'I') toggleInventory(); 
-  if(e.key === 'm' || e.key === 'M') toggleMap(); 
+  if(e.key === 'm' || e.key === 'M') toggleMap();
+  if(e.key === 'e' || e.key === 'E') touchInteract();
+  if(e.key === 'h' || e.key === 'H') leavePlayerMark(); 
   if(e.key === 'Escape') { STATE.invOpen = false; STATE.mapOpen = false; updateUIStates(); hideTooltip(); }
 });
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
@@ -2259,7 +2321,7 @@ function touchInteract() {
   if (STATE.paused || STATE.invOpen || STATE.mapOpen) return;
   // Gran Ancestro
   if (inCave && Math.hypot(player.worldX - 4.4, player.worldY - 3.4) < 2.8) {
-    showNotification('El Gran Ancestro: «Buscas la vida que no se apaga, como Gilgamesh.»');
+    onAncestorTalk();
     return;
   }
   // Mesa de transformaciones
@@ -2339,7 +2401,7 @@ function setMapZoom(level, btnId) { STATE.mapZoom = level; document.querySelecto
 
 // ===== Guardado persistente local (localStorage, versionado) =====
 const SAVE_KEY = '8000ac-save-v1';
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 let saveReady = false; // true cuando hay partida en curso que merece autoguardado
 function saveToast(msg) {
   const el = document.getElementById('save-toast'); if (!el) return;
@@ -2366,6 +2428,11 @@ function migrateSave(data) {
   if (typeof data.inCave !== 'boolean') data.inCave = true;
   if (!Array.isArray(data.explored)) data.explored = [];
   if (!Array.isArray(data.worldItems)) data.worldItems = [];
+  // v1 -> v2: misión del Ancestro, huellas y reto diario sin perder partida
+  if (typeof data.state.questStage !== 'number') data.state.questStage = 0;
+  if (!Array.isArray(data.state.marks)) data.state.marks = [];
+  if (!data.state.daily || typeof data.state.daily !== 'object') data.state.daily = {};
+  if (!data.state.dailyHistory || typeof data.state.dailyHistory !== 'object') data.state.dailyHistory = {};
   return data;
 }
 function collectSave() {
@@ -2385,7 +2452,7 @@ function collectSave() {
       unlockedNodes: st.unlockedNodes || [], classId: st.classId || 'guerrero', selectedClass: st.selectedClass || null,
       bonusHp: st.bonusHp || 0, bonusArmor: st.bonusArmor || 0, bonusStam: st.bonusStam || 0,
       evasionBonus: st.evasionBonus || 0, blockBonus: st.blockBonus || 0,
-      mapZoom: st.mapZoom, starterGiven: !!st.starterGiven,
+      mapZoom: st.mapZoom, starterGiven: !!st.starterGiven, questStage: st.questStage || 0, marks: st.marks || [], daily: st.daily || {}, dailyHistory: st.dailyHistory || {},
       settings: st.settings || {}
     },
     player: { worldX: player.worldX, worldY: player.worldY, angle: player.angle, z: 0 },
@@ -2420,7 +2487,7 @@ function applySave(data) {
   inCave = !!data.inCave;
   player.worldX = data.player.worldX; player.worldY = data.player.worldY;
   player.angle = data.player.angle || 0; player.z = 0; player.vz = 0; player.isMoving = false;
-  saveReady = true;
+  ensureClanState(); saveReady = true; updateObjective();
 }
 function continueGame() {
   const data = readSaveRaw(); if (!data) { showSavePanel(); return; }
@@ -2680,9 +2747,9 @@ function finishCreation() {
   STATE.backpack = new Array(12).fill(null); STATE.explored = new Set();
   STATE.currentHp = undefined; STATE.attributePoints = 3; STATE.lifePoints = 3; STATE.knowledgePoints = 5;
   STATE.unlockedLifeNodes = []; STATE.unlockedKnowledgeNodes = []; STATE.unlockedNodes = [];
-  STATE.classId = 'guerrero'; STATE.selectedClass = null; STATE.starterGiven = false;
+  STATE.classId = 'guerrero'; STATE.selectedClass = null; STATE.starterGiven = false; STATE.questStage = 0; STATE.marks = []; STATE.daily = {}; STATE.dailyHistory = {}; ensureClanState();
   WORLD_ITEMS.length = 0; inCave = true; player.worldX = 2; player.worldY = 5; player.z = 0; player.vz = 0;
-  saveReady = true; saveGame('auto');
+  saveReady = true; updateObjective(); saveGame('auto');
   goToScreen('screen-outro');
   playCinematic([BIOMES[STATE.biome].text], 'outro-msg', () => triggerLoading('screen-game', 'Cargando: Abrigo Rocoso')); 
 }
@@ -5053,6 +5120,7 @@ function initGame() {
     });
   }
 
+  ensureClanState(); updateObjective(); applyPendingSharedPlace();
   ensureExteriorFauna();
   function resize() {
     width = window.innerWidth; height = window.innerHeight;
@@ -6171,6 +6239,13 @@ function gameLoop(time) {
     let pCloth = STATE.gear['pecho'] ? '#4d3d2e' : (STATE.gear['pantalon'] ? '#7a5a41' : 'transparent');
     drawHumanoid(ctx, cx, cy, player.z, pSkin, pCloth, player.isMoving, player.angle, time, inWater, { ...player.attack, hurtFlash: player.hurtFlashTimer > 0 }, { sprite: true, height: 82, custom: true });
   } });
+  if (!inCave) clanMarksInView().forEach(m => {
+    const mt = getProceduralTile(Math.floor(m.x), Math.floor(m.y));
+    const msx = (m.x - m.y) * (TILE_W / 2) - camX + cx;
+    const msy = (m.x + m.y) * (TILE_H / 2) - ((mt && mt.cota) || 0) * STEP_Y - camY + cy;
+    if (msx > -90 && msx < width + 90 && msy > -120 && msy < height + 60)
+      entities.push({ depth: m.x + m.y + 0.12, draw: () => drawClanMark(m, msx, msy, time) });
+  });
   entities.sort((a, b) => a.depth - b.depth).forEach(e => e.draw());
 
   if (inCave) {
@@ -6311,9 +6386,304 @@ function gameLoop(time) {
 
   requestAnimationFrame(gameLoop);
 }
+
+// ===== Un jugador fuerte + huellas online (Fase 1, sin servidor) =====
+// Fase 2 preparada: cuando exista backend gratuito, endpoint dejará de ser null
+// y syncClanMarks() enviará/recibirá marcas anónimas con frases cerradas.
+const CLAN_BACKEND = { endpoint: null, mode: 'local-y-enlaces' };
+const MARK_PHRASES = ['Aquí acampó mi clan','Agua cerca','Cuidado: fieras','Buena caza','El río canta','No subas sin resuello','Hoguera amiga','La piedra recuerda','Vuelve al abrigo','Aquí murió un cazador'];
+const QUESTS = [
+  { title:'Habla con el Gran Ancestro', text:'Está junto a la hoguera de la cueva. Acércate y pulsa Usar o E.' },
+  { title:'Deja tu primera huella fuera', text:'Sal al exterior, abre Clan y deja una huella, hoguera o piedra con mensaje. También con la tecla H.' },
+  { title:'Vuelve con el Gran Ancestro', text:'Cuéntale que el mundo ya guarda tu paso. Recibirás su reconocimiento.' },
+  { title:'Vive y deja memoria', text:'Explora, caza, completa el reto diario y deja huellas para quien venga después.' }
+];
+let pendingSharedPlace = null;
+let dailyLastPos = null;
+function ensureClanState(){
+  if (typeof STATE.questStage !== 'number') STATE.questStage = 0;
+  if (!Array.isArray(STATE.marks)) STATE.marks = [];
+  if (!STATE.daily || typeof STATE.daily !== 'object') STATE.daily = {};
+  if (!STATE.dailyHistory || typeof STATE.dailyHistory !== 'object') STATE.dailyHistory = {};
+  const sel = document.getElementById('mark-phrase');
+  if (sel && !sel.options.length) MARK_PHRASES.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=p; sel.appendChild(o); });
+  ensureDaily();
+}
+function updateObjective(){
+  ensureClanState();
+  const q = QUESTS[Math.min(STATE.questStage, QUESTS.length-1)];
+  const t=document.getElementById('objective-title'), x=document.getElementById('objective-text');
+  if(t) t.innerText=q.title; if(x) x.innerText=q.text;
+  const mc=document.getElementById('mark-count');
+  if(mc) mc.innerText = STATE.marks.length ? `Has dejado ${STATE.marks.length} marca(s). Viajan en tu guardado y al compartir lugar.` : 'Aún no has dejado marcas.';
+  renderDaily();
+}
+function onAncestorTalk(){
+  ensureClanState();
+  if (STATE.questStage === 0) {
+    STATE.questStage = 1;
+    showNotification('Gran Ancestro: «Buscas la vida que no se apaga. Primero deja una huella fuera: que la piedra sepa tu nombre.»');
+  } else if (STATE.questStage === 1) {
+    showNotification('Gran Ancestro: «Aún no huele a humo tu paso. Sal y deja tu primera huella.»');
+  } else if (STATE.questStage === 2) {
+    STATE.questStage = 3;
+    STATE.knowledgePoints = (STATE.knowledgePoints || 0) + 1;
+    addItemToBackpack({id:'ocre_ancestro_'+Date.now(),slotType:'material',name:'Ocre del Ancestro',count:3,desc:'Pigmento para marcar piedra y memoria.'});
+    showNotification('Gran Ancestro: «La piedra ya te recuerda.» +1 punto de conocimiento y Ocre del Ancestro.');
+    if (typeof updateInventoryUI==='function') updateInventoryUI();
+  } else {
+    showNotification('Gran Ancestro: «Buscas la vida que no se apaga, como Gilgamesh. Vive, y deja huellas.»');
+  }
+  updateObjective(); saveGame('auto');
+}
+function toggleClanPanel(force){
+  ensureClanState(); updateObjective();
+  const el=document.getElementById('clan-panel'); if(!el) return;
+  const open = typeof force==='boolean' ? force : !el.classList.contains('active');
+  el.classList.toggle('active', open);
+  if(open){ const ta=document.getElementById('share-link'); if(ta && !ta.value) ta.value=buildShareUrl(); }
+}
+function leavePlayerMark(typeOverride, phraseOverride){
+  ensureClanState();
+  if (inCave) { showNotification('Las huellas se dejan en el exterior, donde otros puedan encontrarlas.'); return null; }
+  const type = typeOverride || (document.getElementById('mark-type')||{}).value || 'huella';
+  const phraseIdx = typeof phraseOverride==='number' ? phraseOverride : parseInt((document.getElementById('mark-phrase')||{}).value || '0',10);
+  const mark={id:'m'+Date.now().toString(36),x:+player.worldX.toFixed(2),y:+player.worldY.toFixed(2),biome:STATE.biome,type,phrase:MARK_PHRASES[phraseIdx]||MARK_PHRASES[0],author:STATE.name||'Superviviente',own:true,at:new Date().toISOString()};
+  STATE.marks.push(mark); if(STATE.marks.length>60) STATE.marks=STATE.marks.slice(-60);
+  if(STATE.daily) STATE.daily.marks=(STATE.daily.marks||0)+1;
+  if(STATE.questStage===1){ STATE.questStage=2; showNotification('Primera huella dejada. Vuelve con el Gran Ancestro.'); }
+  else showNotification('Marca dejada: «'+mark.phrase+'»');
+  updateObjective(); checkDaily(); saveGame('auto'); syncClanMarks();
+  return mark;
+}
+function syncClanMarks(){
+  if(!CLAN_BACKEND.endpoint) return {mode:'local',sent:0}; // Fase 2: POST marcas anónimas aquí
+  return {mode:'backend',sent:0};
+}
+function seedClanMarks(){
+  // Marcas del clan antiguo generadas por semilla: mundo, no jugadores reales.
+  const out=[]; const gx=Math.floor(player.worldX/18), gy=Math.floor(player.worldY/18);
+  for(let ix=gx-1;ix<=gx+1;ix++) for(let iy=gy-1;iy<=gy+1;iy++){
+    const h=hash(ix*31+7,iy*17-3); if(h<0.42) continue;
+    const x=ix*18+4+hash(ix,iy*3)*10, y=iy*18+4+hash(ix*5,iy)*10;
+    if(Math.hypot(x-WORLD_DOOR_X,y-WORLD_DOOR_Y)<4) continue;
+    const t=getProceduralTile(Math.floor(x),Math.floor(y)); if(!t||t.isWater||t.cota>=6) continue;
+    out.push({x,y,type:h>0.82?'hoguera':(h>0.62?'piedra':'huella'),phrase:MARK_PHRASES[Math.floor(hash(ix*13,iy*7)*MARK_PHRASES.length)],author:'Clan antiguo',own:false});
+  }
+  return out;
+}
+function clanMarksInView(){
+  ensureClanState();
+  return [...seedClanMarks(), ...STATE.marks.filter(m=>!m.biome||m.biome===STATE.biome)];
+}
+function drawClanMark(m,sx,sy,time){
+  ctx.save(); ctx.textAlign='center';
+  if(m.type==='hoguera'){
+    ctx.fillStyle='rgba(232,140,50,.22)';ctx.beginPath();ctx.ellipse(sx,sy+4,34,13,0,0,Math.PI*2);ctx.fill();
+    if(!drawAnimeSprite(ctx,'hoguera',sx,sy+8,48+Math.sin(time*.02)*2,false,m.own?null:'sepia(.45) brightness(.82)')){
+      ctx.fillStyle='#e85c13';ctx.beginPath();ctx.moveTo(sx,sy-26);ctx.lineTo(sx+10,sy);ctx.lineTo(sx-10,sy);ctx.fill();
+    }
+  } else if(m.type==='piedra'){
+    ctx.fillStyle=m.own?'#6b543a':'#4a4038';ctx.strokeStyle='#241a12';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(sx-16,sy+4);ctx.lineTo(sx-11,sy-30);ctx.quadraticCurveTo(sx,sy-40,sx+12,sy-28);ctx.lineTo(sx+16,sy+4);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle=m.own?'#e8b477':'#b84226';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(sx-7,sy-20);ctx.quadraticCurveTo(sx,sy-26,sx+7,sy-20);ctx.stroke();
+    ctx.beginPath();ctx.arc(sx,sy-11,4,0,Math.PI*2);ctx.stroke();
+  } else {
+    ctx.fillStyle=m.own?'rgba(232,180,119,.92)':'rgba(40,30,20,.78)';
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.ellipse(sx-14+i*14,sy+4-(i%2)*7,6,3.4,-.5,0,Math.PI*2);ctx.fill();}
+  }
+  const d=Math.hypot(player.worldX-m.x,player.worldY-m.y);
+  if(d<5.5){
+    const label=(m.own?'Tu marca':'Clan antiguo')+': «'+m.phrase+'»';
+    ctx.font='bold 11px sans-serif';const w=ctx.measureText(label).width+16;
+    ctx.fillStyle='rgba(18,13,9,.9)';ctx.strokeStyle=m.own?'#e8b477':'#8a6a45';
+    ctx.beginPath();ctx.roundRect(sx-w/2,sy-72,w,22,7);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#f3e3cb';ctx.fillText(label,sx,sy-57);
+  }
+  ctx.restore();
+}
+// --- Compartir lugar por enlace ---
+function b64encode(str){return btoa(unescape(encodeURIComponent(str))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');}
+function b64decode(str){str=str.replaceAll('-','+').replaceAll('_','/');while(str.length%4)str+='=';return decodeURIComponent(escape(atob(str)));}
+function buildShareUrl(){
+  ensureClanState();
+  const u=new URL(location.href); u.search=''; u.hash='';
+  const x=inCave?WORLD_DOOR_X+1.5:player.worldX, y=inCave?WORLD_DOOR_Y:player.worldY;
+  u.searchParams.set('cuna',STATE.biome||'bosque');u.searchParams.set('x',x.toFixed(1));u.searchParams.set('y',y.toFixed(1));
+  if(STATE.name)u.searchParams.set('nombre',STATE.name);
+  const near=STATE.marks.filter(m=>Math.hypot(m.x-x,m.y-y)<45).slice(-5);
+  if(near.length)u.searchParams.set('huellas',b64encode(JSON.stringify(near)));
+  return u.toString();
+}
+async function sharePlace(){
+  const url=buildShareUrl(); const ta=document.getElementById('share-link'); if(ta)ta.value=url;
+  const text='Ven a ver este lugar en 8000 A.C.: '+(BIOMES[STATE.biome]?BIOMES[STATE.biome].name:'el mundo neolítico');
+  try{ if(navigator.share){await navigator.share({title:'8000 A.C.',text,url});showNotification('Lugar compartido.');return url;} }catch(e){ if(e&&e.name==='AbortError')return url; }
+  try{await navigator.clipboard.writeText(url);showNotification('Enlace del lugar copiado.');}
+  catch(e){toggleClanPanel(true);showNotification('Copia el enlace del panel Clan.');}
+  return url;
+}
+function parseSharedPlace(){
+  const q=new URLSearchParams(location.search);
+  if(!q.has('cuna')||!q.has('x')||!q.has('y'))return null;
+  const biome=q.get('cuna'); if(!BIOMES[biome])return null;
+  const x=parseFloat(q.get('x')),y=parseFloat(q.get('y')); if(!isFinite(x)||!isFinite(y))return null;
+  let marks=[]; try{marks=JSON.parse(b64decode(q.get('huellas')||''));if(!Array.isArray(marks))marks=[];}catch(e){marks=[];}
+  return {biome,x,y,name:q.get('nombre')||'',marks:marks.slice(0,10)};
+}
+function showSharedPanel(){
+  pendingSharedPlace=parseSharedPlace(); if(!pendingSharedPlace)return false;
+  const el=document.getElementById('shared-panel'); if(!el)return false;
+  document.getElementById('shared-info').innerText=`${pendingSharedPlace.name?pendingSharedPlace.name+' te invita a':'Te invitan a'} un lugar de ${BIOMES[pendingSharedPlace.biome].name}${pendingSharedPlace.marks.length?` con ${pendingSharedPlace.marks.length} huella(s)`:''}. Tu guardado no se borra sin confirmación.`;
+  el.style.display='flex'; return true;
+}
+function dismissSharedPlace(){pendingSharedPlace=null;const el=document.getElementById('shared-panel');if(el)el.style.display='none';history.replaceState(null,'',location.pathname);}
+function mergeSharedMarks(){
+  if(!pendingSharedPlace)return;
+  ensureClanState();
+  pendingSharedPlace.marks.forEach(m=>{ if(m&&isFinite(m.x)&&isFinite(m.y)&&!STATE.marks.some(o=>o.id===m.id))STATE.marks.push({...m,own:false,author:m.author||'Otro clan'}); });
+}
+function acceptSharedPlace(){
+  if(!pendingSharedPlace)return;
+  const data=readSaveRaw();
+  if(data){
+    if(!confirm('Viajar a ese lugar con tu partida actual? No se borrará tu personaje; se guardará la nueva posición.'))return;
+    applySave(data); STATE.biome=pendingSharedPlace.biome; mergeSharedMarks();
+    clearTimeout(cinTimer);
+    triggerLoading('screen-game','Viajando al lugar compartido…',()=>{calculatePlayerStats();updateInventoryUI();teleportShared();});
+  } else createAtSharedPlace();
+}
+function createAtSharedPlace(){
+  if(readSaveRaw()&&!confirm('Crear una partida nueva en ese lugar borrará el avance guardado. ¿Seguro?'))return;
+  try{localStorage.removeItem(SAVE_KEY);}catch(e){} saveReady=false; clearTimeout(cinTimer);
+  const biome=pendingSharedPlace?pendingSharedPlace.biome:'bosque';
+  selectBiome(biome); showNotification('Crea tu superviviente: despertarás en el lugar compartido.');
+}
+function teleportShared(){
+  if(!pendingSharedPlace)return;
+  inCave=false; player.worldX=pendingSharedPlace.x; player.worldY=pendingSharedPlace.y;
+  WORLD_DOOR_X=BIOMES[STATE.biome].startX; WORLD_DOOR_Y=BIOMES[STATE.biome].startY;
+  for(let ex=Math.floor(player.worldX)-18;ex<player.worldX+18;ex++)for(let ey=Math.floor(player.worldY)-18;ey<player.worldY+18;ey++)STATE.explored.add(ex+","+ey);
+  ensureExteriorFauna(); updateUIStates(); updateObjective(); saveGame('auto');
+  showNotification('Has llegado al lugar compartido. Busca las huellas.');
+  pendingSharedPlace=null; history.replaceState(null,'',location.pathname);
+}
+function applyPendingSharedPlace(){ if(pendingSharedPlace && STATE.biome===pendingSharedPlace.biome){ mergeSharedMarks(); teleportShared(); } }
+// --- Exportar / importar ---
+function exportSaveCode(){
+  if(!saveReady||!STATE.biome){showNotification('Primero despierta o continúa una partida.');return '';}
+  saveGame('auto');
+  const code='8000AC1.'+b64encode(JSON.stringify(collectSave()));
+  const ta=document.getElementById('save-code'); if(ta)ta.value=code;
+  if(navigator.clipboard)navigator.clipboard.writeText(code).then(()=>showNotification('Código de partida copiado.'),()=>showNotification('Código listo en el panel Clan.'));
+  return code;
+}
+function downloadSaveFile(){
+  const code=exportSaveCode(); if(!code)return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([code],{type:'text/plain'}));a.download='8000ac-partida.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function importSaveData(data){
+  if(!data||!data.state||!BIOMES[data.state.biome])throw new Error('formato');
+  if((data.version||0)>SAVE_VERSION)throw new Error('versión futura');
+  data=migrateSave(data);
+  if(readSaveRaw()&&!confirm('Importar sustituirá tu partida guardada actual. ¿Seguro?'))return false;
+  localStorage.setItem(SAVE_KEY,JSON.stringify(data));
+  applySave(data); toggleClanPanel(false); clearTimeout(cinTimer);
+  triggerLoading('screen-game','Cargando partida importada…',()=>{calculatePlayerStats();updateInventoryUI();showNotification('Partida importada. Tu clan te recuerda.');});
+  return true;
+}
+function importSaveCode(){
+  try{
+    const raw=(document.getElementById('save-code').value||'').trim();
+    const json=raw.startsWith('8000AC1.')?b64decode(raw.slice(8)):raw;
+    importSaveData(JSON.parse(json));
+  }catch(e){showNotification('Ese código de partida no es válido.');}
+}
+async function importSaveFile(ev){
+  try{const f=ev.target.files[0];if(!f)return;const raw=(await f.text()).trim();const json=raw.startsWith('8000AC1.')?b64decode(raw.slice(8)):raw;importSaveData(JSON.parse(json));}
+  catch(e){showNotification('Ese archivo de partida no es válido.');}
+}
+// --- Reto diario por semilla de fecha ---
+function todayKey(){try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
+function dailyChallenge(dateKey){
+  const key=dateKey||todayKey(); let h=0; for(const c of key)h=(h*31+c.charCodeAt(0))>>>0;
+  const pool=[
+    {id:'distancia',label:'Camina 90 pasos por el mundo',target:90,unit:'pasos'},
+    {id:'cota',label:'Alcanza una cota de montaña 4 o más',target:4,unit:'cota'},
+    {id:'huella',label:'Deja una huella, hoguera o piedra',target:1,unit:'marca'},
+    {id:'agua',label:'Visita el agua: río, lago o mar',target:1,unit:'visita'},
+    {id:'explora',label:'Explora 900 casillas nuevas hoy',target:900,unit:'casillas'}
+  ];
+  return {...pool[h%pool.length],date:key};
+}
+function ensureDaily(){
+  const key=todayKey();
+  if(!STATE.daily||STATE.daily.date!==key){
+    STATE.daily={date:key,distance:0,maxCota:0,marks:0,water:0,exploredStart:(STATE.explored?STATE.explored.size:0),done:false,rewarded:false};
+    dailyLastPos=null;
+  }
+}
+function dailyProgress(){
+  ensureDaily(); const c=dailyChallenge(),d=STATE.daily;
+  if(c.id==='distancia')return Math.floor(d.distance||0);
+  if(c.id==='cota')return d.maxCota||0;
+  if(c.id==='huella')return d.marks||0;
+  if(c.id==='agua')return d.water||0;
+  return Math.max(0,(STATE.explored?STATE.explored.size:0)-(d.exploredStart||0));
+}
+function renderDaily(){
+  const el=document.getElementById('daily-text'); if(!el||!STATE.biome)return;
+  const c=dailyChallenge(),p=Math.min(dailyProgress(),c.target);
+  el.innerText=`${c.date} · ${c.label}: ${p}/${c.target} ${c.unit}${STATE.daily.done?' · Completado ✓':''}. Recompensa: +1 conocimiento.`;
+}
+function checkDaily(){
+  if(!STATE.biome)return; ensureDaily(); const c=dailyChallenge();
+  if(!STATE.daily.done&&dailyProgress()>=c.target){
+    STATE.daily.done=true;
+    if(!STATE.daily.rewarded){STATE.daily.rewarded=true;STATE.knowledgePoints=(STATE.knowledgePoints||0)+1;STATE.dailyHistory[c.date]={challenge:c.id,done:true};}
+    showNotification('Reto diario completado: '+c.label+'. +1 conocimiento.');
+    saveGame('auto');
+  }
+  renderDaily();
+}
+async function shareDaily(){
+  const c=dailyChallenge(),p=Math.min(dailyProgress(),c.target);
+  const text=`8000 A.C. · Reto ${c.date}: ${c.label} — ${p}/${c.target}${STATE.daily.done?' ✓':''} ${buildShareUrl()}`;
+  try{if(navigator.share){await navigator.share({title:'Reto diario 8000 A.C.',text});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  try{await navigator.clipboard.writeText(text);showNotification('Resultado del reto copiado.');}catch(e){showNotification(text);}
+}
+// --- Postal compartible ---
+async function downloadPostal(){
+  if(!canvas){showNotification('Entra en el mundo para hacer la postal.');return;}
+  const out=document.createElement('canvas');out.width=1200;out.height=800;const g=out.getContext('2d');
+  g.fillStyle='#17120d';g.fillRect(0,0,1200,800);g.drawImage(canvas,0,0,1200,800);
+  const grad=g.createLinearGradient(0,560,0,800);grad.addColorStop(0,'rgba(0,0,0,0)');grad.addColorStop(1,'rgba(10,7,5,.92)');g.fillStyle=grad;g.fillRect(0,560,1200,240);
+  g.fillStyle='#f3e3cb';g.font='small-caps bold 54px Georgia,serif';g.fillText('8000 A.C.',48,700);
+  g.font='28px Georgia,serif';g.fillStyle='#e8b477';
+  g.fillText(`${STATE.name||'Superviviente'} · ${BIOMES[STATE.biome]?BIOMES[STATE.biome].name:''} · ${todayKey()}`,48,744);
+  const blob=await new Promise(r=>out.toBlob(r,'image/png'));
+  const file=new File([blob],'8000ac-postal.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:'8000 A.C.',text:'Mi lugar en 8000 A.C. '+buildShareUrl(),files:[file]});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='8000ac-postal.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  showNotification('Postal descargada para redes.');
+}
+// Seguimiento ligero de objetivo/reto sin cargar el bucle principal
+setInterval(()=>{
+  if(!STATE.biome||!document.getElementById('screen-game').classList.contains('active'))return;
+  ensureDaily();
+  if(!inCave){
+    if(dailyLastPos)STATE.daily.distance=(STATE.daily.distance||0)+Math.hypot(player.worldX-dailyLastPos.x,player.worldY-dailyLastPos.y);
+    dailyLastPos={x:player.worldX,y:player.worldY};
+    const t=getProceduralTile(Math.floor(player.worldX),Math.floor(player.worldY));
+    if(t){STATE.daily.maxCota=Math.max(STATE.daily.maxCota||0,t.cota||0);if(t.isWater)STATE.daily.water=1;}
+  } else dailyLastPos=null;
+  checkDaily();
+},700);
+showSharedPanel();
+
 window.__game8000 = { get STATE() { return STATE; }, get player() { return player; },
   get inCave() { return inCave; }, set inCave(v) { inCave = v; },
-  getTile: (x, y) => getProceduralTile(x, y), saveGame, readSaveRaw, continueGame,
+  getTile: (x, y) => getProceduralTile(x, y), saveGame, readSaveRaw, continueGame, leavePlayerMark, sharePlace, exportSaveCode, importSaveCode, dailyChallenge, onAncestorTalk, toggleClanPanel,
   teleport: (x, y, cave) => { player.worldX = x; player.worldY = y; if (typeof cave === 'boolean') inCave = cave;
     for (let ex = Math.floor(x) - 26; ex < x + 26; ex++) for (let ey = Math.floor(y) - 26; ey < y + 26; ey++) STATE.explored.add(ex + "," + ey); } };
 </script>
