@@ -88,6 +88,10 @@
   .inv-btn-hud { background: var(--ui-bg); border: 2px solid var(--text-muted); color: var(--text-muted); padding: 8px 15px; font-size: 0.8rem; cursor: pointer; border-radius: 4px; transition: all 0.2s; font-weight: bold; }
   .inv-btn-hud:hover { border-color: var(--text-gold); color: var(--text-gold); }
 
+  #geo-hud{position:absolute;right:20px;top:212px;z-index:11;max-width:210px;padding:7px 10px;border:1px solid rgba(201,138,61,.65);border-radius:10px 4px;background:rgba(18,13,9,.78);color:#f3e3cb;font-size:.78rem;line-height:1.35;text-align:right;pointer-events:none;display:none}
+  #map-info{padding:8px 14px;color:#e6d2b8;font-size:.9rem;border-top:1px solid rgba(201,138,61,.4);background:rgba(18,13,9,.9)}
+  .map-body{touch-action:none;cursor:grab}
+  @media (max-width:820px){#geo-hud{right:10px;top:calc(112px + env(safe-area-inset-top));max-width:168px;font-size:.72rem}}
   #minimap-container { position: absolute; top: 20px; right: 20px; width: 180px; height: 180px; border-radius: 50%; border: 4px solid var(--ui-border); overflow: hidden; z-index: 10; background: #000; box-shadow: 0 0 20px rgba(0,0,0,0.9); display: none; }
   #minimapCanvas { width: 100%; height: 100%; }
   
@@ -1566,10 +1570,10 @@
 <div id="screen-biome" class="screen">
   <h1>Elige tu Cuna</h1>
   <div class="grid-2x2">
-    <div class="card" onclick="selectBiome('fluvial')"><img class="anime-card-img" src="./public/assets/anime/arbusto-bayas.svg" alt="Arbusto de bayas fluvial"><h3>Tierras Fluviales</h3><p>Valles de inundación. Abundancia botánica.</p></div>
-    <div class="card" onclick="selectBiome('bosque')"><img class="anime-card-img" src="./public/assets/anime/roble.svg" alt="Roble del bosque templado"><h3>Bosque Templado</h3><p>Espesura sombría y bruma eterna.</p></div>
-    <div class="card" onclick="selectBiome('arida')"><img class="anime-card-img" src="./public/assets/anime/roca.svg" alt="Rocas de la estepa árida"><h3>Estepa Árida</h3><p>El sol calcinó tu infancia. Cruza la arena.</p></div>
-    <div class="card" onclick="selectBiome('tundra')"><img class="anime-card-img" src="./public/assets/anime/pino.svg" alt="Pino de la tundra boreal"><h3>Tundra Boreal</h3><p>El invierno no termina. El viento blanco te espera.</p></div>
+    <div class="card" onclick="selectBiome('fluvial')"><img class="anime-card-img" src="./public/assets/anime/arbusto-bayas.svg" alt="Arbusto de bayas fluvial"><h3>Tierras Fluviales</h3><p>Valle del Éufrates, Mesopotamia · 36,6° N, 38,8° E</p></div>
+    <div class="card" onclick="selectBiome('bosque')"><img class="anime-card-img" src="./public/assets/anime/roble.svg" alt="Roble del bosque templado"><h3>Bosque Templado</h3><p>Cantabria, norte de Iberia · 43,45° N, 3,9° O</p></div>
+    <div class="card" onclick="selectBiome('arida')"><img class="anime-card-img" src="./public/assets/anime/roca.svg" alt="Rocas de la estepa árida"><h3>Estepa Árida</h3><p>Piedemonte del Atlas, Marruecos · 34° N, 6,5° O</p></div>
+    <div class="card" onclick="selectBiome('tundra')"><img class="anime-card-img" src="./public/assets/anime/pino.svg" alt="Pino de la tundra boreal"><h3>Tundra Boreal</h3><p>Beringia, puente entre Asia y América · 65,6° N, 166° O</p></div>
   </div>
 </div>
 
@@ -1764,12 +1768,13 @@
   <div id="save-toast" aria-live="polite"></div>
   <canvas id="gameCanvas" ondragover="allowDrop(event)" ondrop="dropToWorld(event)" onmousedown="handleCanvasMouseDown(event)" oncontextmenu="handleRightClick(event)"></canvas>
   <div id="minimap-container"><canvas id="minimapCanvas" width="160" height="160"></canvas></div>
+  <div id="geo-hud" aria-live="polite"></div>
 
   <!-- MAPA MACRO [M] -->
   <div id="world-map-panel">
     <button class="close-btn" onclick="toggleMap()">X</button>
     <div class="map-header">
-      <div class="map-title">Cartografía Global</div>
+      <div class="map-title">Mapa mundi · Tierra, 8000 a.C.</div>
       <div class="map-zoom-controls">
         <button class="zoom-btn active" id="z-local" onclick="setMapZoom(2, 'z-local')">Local</button>
         <button class="zoom-btn" id="z-region" onclick="setMapZoom(0.5, 'z-region')">Región</button>
@@ -1778,6 +1783,7 @@
       </div>
     </div>
     <div class="map-body"><canvas id="macroMapCanvas"></canvas></div>
+    <div id="map-info">Niebla de guerra: solo se revela lo explorado. Arrastra para mover, rueda o botones para zoom. 1 baldosa = 1 km.</div>
   </div>
 
   <!-- INVENTARIO [I] (REDISEÑO: 3 COLUMNAS Y ÁRBOLES DE PROGRESIÓN) -->
@@ -1948,14 +1954,15 @@
 <script src="./js/action_bar.js"></script>
 <script src="./js/transform_table.js"></script>
 <script src="./js/progression_trees.js"></script>
+<script src="./js/earth_map.js"></script>
 
 <script>
 // --- DATOS GLOBALES ---
 const BIOMES = {
-  fluvial: { startX: 6000, startY: 8500, name: "Tierras Fluviales", stats: { vigor: 3, agilidad: 2, pericia: 1, observacion: 2, intuicion: 2, inteligencia: 0, temple: 0 }, text: "Próximo Oriente. Tu viaje comienza.", gear: { pantalon: {id: 'g1', slotType:'pantalon', name: "Faldellín Junco", armor: 1, desc: "Tejido básico."}, cuello: {id: 'g2', slotType:'cuello', name: "Collar Arcilla", armor: 0, desc: "Protección del clan."} } },
-  bosque: { startX: 4500, startY: 6000, name: "Bosque Templado", stats: { vigor: 1, agilidad: 2, pericia: 2, observacion: 0, intuicion: 1, inteligencia: 2, temple: 2 }, text: "Europa Antigua. La espesura de robles.", gear: { pantalon: {id:'g3', slotType:'pantalon', name: "Calzones Corzo", armor: 1, desc: "Evita maleza."}, pecho: {id:'g4', slotType:'pecho', name: "Chaleco Cuero", armor: 1, desc: "Retiene calor."}, zapatos: {id:'g5', slotType:'zapatos', name: "Mocasines", armor: 1, desc: "Paso silencioso."} } },
-  arida: { startX: 4500, startY: 9000, name: "Estepa Árida", stats: { vigor: 1, agilidad: 3, pericia: 2, observacion: 0, intuicion: 2, inteligencia: 1, temple: 1 }, text: "Norte de África. El sol calcina.", gear: { pantalon: {id:'g6', slotType:'pantalon', name: "Piel Gacela", armor: 1, desc: "Ligero."}, cuello: {id:'g7', slotType:'cuello', name: "Collar Avestruz", armor: 0, desc: "Refleja rayos."}, amuleto: {id:'g8', slotType:'amuleto', name: "Piedra Ocre", armor: 0, desc: "Evita insolación."} } },
-  tundra: { startX: 8500, startY: 2000, name: "Tundra Boreal", stats: { vigor: 1, agilidad: 2, pericia: 0, observacion: 2, intuicion: 2, inteligencia: 2, temple: 1 }, text: "Beringia. El permafrost eterno.", gear: { cabeza: {id:'g9', slotType:'cabeza', name: "Gorro Zorro", armor: 1, desc: "Sella calor."}, pecho: {id:'g10', slotType:'pecho', name: "Túnica Reno", armor: 1, desc: "Piel gruesa."}, capa: {id:'g11', slotType:'capa', name: "Manto Doble", armor: 1, desc: "Cortavientos."}, pantalon: {id:'g12', slotType:'pantalon', name: "Forro Doble", armor: 1, desc: "Aislante."}, zapatos: {id:'g13', slotType:'zapatos', name: "Botas Musgo", armor: 0, desc: "No congelación."}, amuleto: {id:'g14', slotType:'amuleto', name: "Colmillo Oso", armor: 0, desc: "Valor."} } }
+  fluvial: { startX: 24357, startY: 5904, lon: 38.8, lat: 36.6, place: 'Valle del Éufrates', name: "Tierras Fluviales", stats: { vigor: 3, agilidad: 2, pericia: 1, observacion: 2, intuicion: 2, inteligencia: 0, temple: 0 }, text: "Valle del Éufrates. Tu viaje comienza.", gear: { pantalon: {id: 'g1', slotType:'pantalon', name: "Faldellín Junco", armor: 1, desc: "Tejido básico."}, cuello: {id: 'g2', slotType:'cuello', name: "Collar Arcilla", armor: 0, desc: "Protección del clan."} } },
+  bosque: { startX: 19603, startY: 5147, lon: -3.9, lat: 43.45, place: 'Cantabria', name: "Bosque Templado", stats: { vigor: 1, agilidad: 2, pericia: 2, observacion: 0, intuicion: 1, inteligencia: 2, temple: 2 }, text: "Cantabria. La espesura de robles entre mar y cordillera.", gear: { pantalon: {id:'g3', slotType:'pantalon', name: "Calzones Corzo", armor: 1, desc: "Evita maleza."}, pecho: {id:'g4', slotType:'pecho', name: "Chaleco Cuero", armor: 1, desc: "Retiene calor."}, zapatos: {id:'g5', slotType:'zapatos', name: "Mocasines", armor: 1, desc: "Paso silencioso."} } },
+  arida: { startX: 19314, startY: 6192, lon: -6.5, lat: 34, place: 'Piedemonte del Atlas', name: "Estepa Árida", stats: { vigor: 1, agilidad: 3, pericia: 2, observacion: 0, intuicion: 2, inteligencia: 1, temple: 1 }, text: "Piedemonte del Atlas. El sol calcina.", gear: { pantalon: {id:'g6', slotType:'pantalon', name: "Piel Gacela", armor: 1, desc: "Ligero."}, cuello: {id:'g7', slotType:'cuello', name: "Collar Avestruz", armor: 0, desc: "Refleja rayos."}, amuleto: {id:'g8', slotType:'amuleto', name: "Piedra Ocre", armor: 0, desc: "Evita insolación."} } },
+  tundra: { startX: 1558, startY: 2698, lon: -166, lat: 65.6, place: 'Beringia', name: "Tundra Boreal", stats: { vigor: 1, agilidad: 2, pericia: 0, observacion: 2, intuicion: 2, inteligencia: 2, temple: 1 }, text: "Beringia. El puente de tierra entre dos mundos.", gear: { cabeza: {id:'g9', slotType:'cabeza', name: "Gorro Zorro", armor: 1, desc: "Sella calor."}, pecho: {id:'g10', slotType:'pecho', name: "Túnica Reno", armor: 1, desc: "Piel gruesa."}, capa: {id:'g11', slotType:'capa', name: "Manto Doble", armor: 1, desc: "Cortavientos."}, pantalon: {id:'g12', slotType:'pantalon', name: "Forro Doble", armor: 1, desc: "Aislante."}, zapatos: {id:'g13', slotType:'zapatos', name: "Botas Musgo", armor: 0, desc: "No congelación."}, amuleto: {id:'g14', slotType:'amuleto', name: "Colmillo Oso", armor: 0, desc: "Valor."} } }
 };
 const ATTR_NAMES = ["vigor", "agilidad", "pericia", "observacion", "intuicion", "inteligencia", "temple"];
 const ATTR_LABELS = ["Vigor", "Agilidad", "Pericia", "Observación", "Intuición", "Inteligencia", "Temple"];
@@ -2412,6 +2419,26 @@ function touchInteract() {
     } else showNotification('Mochila llena.');
     return;
   }
+  // Canoa: construir en la costa para cruzar mar e islas
+  if (!inCave && !STATE.hasCanoe) {
+    let nearSea = false;
+    for (let dx = -18; dx <= 18 && !nearSea; dx += 3) for (let dy = -18; dy <= 18; dy += 3) {
+      const t = getProceduralTile(player.worldX + dx, player.worldY + dy);
+      if (t.isWater && t.waterDepth === 3) { nearSea = true; break; }
+    }
+    if (nearSea) {
+      let wood = 0; STATE.backpack.forEach(it => { if (it && it.name === 'Madera') wood += (it.count || 1); });
+      const vRes = STATE.clanSlice && STATE.clanSlice.village ? (STATE.clanSlice.village.resources.madera || 0) : 0;
+      if (wood + vRes >= 4) {
+        let need = 4;
+        STATE.backpack.forEach((it, i) => { if (need > 0 && it && it.name === 'Madera') { const take = Math.min(need, it.count || 1); it.count -= take; need -= take; if (it.count <= 0) STATE.backpack[i] = null; } });
+        if (need > 0 && STATE.clanSlice) STATE.clanSlice.village.resources.madera -= need;
+        STATE.hasCanoe = true; updateInventoryUI(); saveGame('auto');
+        showNotification('🛶 Canoa construida. Ya puedes cruzar el mar abierto y llegar a las islas.');
+      } else showNotification('Para una canoa necesitas 4 de madera (llevas ' + (wood + vRes) + '). Recolecta y vuelve a la costa.');
+      return;
+    }
+  }
   showNotification(inCave ? 'Acércate al Ancestro, a la mesa o a un objeto y pulsa Usar.' : 'Nada que usar aquí. Acércate a un objeto o a una presa abatida.');
 }
 (function initTouchControls() {
@@ -2452,12 +2479,12 @@ function touchInteract() {
   bind('touch-interact', () => touchInteract());
   bind('touch-jump', touchJump);
 })();
-function setMapZoom(level, btnId) { STATE.mapZoom = level; document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active')); document.getElementById(btnId).classList.add('active'); renderWorldMap(); }
+function setMapZoom(level, btnId) { STATE.mapZoom = level; const ll = EARTH.lonLat(player.worldX, player.worldY); if (level <= 0.02) { MAP_VIEW.cx = 12; MAP_VIEW.cy = 20; } else { MAP_VIEW.cx = ll.lon; MAP_VIEW.cy = ll.lat; } document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active')); document.getElementById(btnId).classList.add('active'); renderWorldMap(); }
 
 
 // ===== Guardado persistente local (localStorage, versionado) =====
 const SAVE_KEY = '8000ac-save-v1';
-const SAVE_VERSION = 3;
+const SAVE_VERSION = 4;
 let saveReady = false; // true cuando hay partida en curso que merece autoguardado
 function saveToast(msg) {
   const el = document.getElementById('save-toast'); if (!el) return;
@@ -2474,8 +2501,41 @@ function readSaveRaw() {
     return migrateSave(data);
   } catch (e) { return null; }
 }
+const OLD_SPAWNS = { fluvial:[6000,8500], bosque:[4500,6000], arida:[4500,9000], tundra:[8500,2000] };
+function migrateEarthCoords(data) {
+  // v3 -> v4: del mundo procedural al mapa mundi real fijo.
+  // Se conserva personaje/inventario/compañeros/aldea/casa; las posiciones se
+  // reubican respecto a la cuna real de su bioma (desplazamiento capado a 300 km).
+  const biome = data.state && BIOMES[data.state.biome] ? data.state.biome : 'bosque';
+  const oldS = OLD_SPAWNS[biome], newS = [BIOMES[biome].startX, BIOMES[biome].startY];
+  const move = (o, kx, ky) => {
+    if (!o || !isFinite(o[kx]) || !isFinite(o[ky])) return;
+    if (o[kx] > 12000 || o[ky] > 12000) return; // ya en coordenadas Tierra
+    let dx = o[kx] - oldS[0], dy = o[ky] - oldS[1];
+    const d = Math.hypot(dx, dy);
+    if (d > 300) { dx = dx / d * 300; dy = dy / d * 300; }
+    o[kx] = +(newS[0] + dx).toFixed(2); o[ky] = +(newS[1] + dy).toFixed(2);
+  };
+  if (data.player && !data.inCave) move(data.player, 'worldX', 'worldY');
+  (data.state.marks || []).forEach(m => move(m, 'x', 'y'));
+  (data.worldItems || []).forEach(it => { if (!it.inCave) move(it, 'worldX', 'worldY'); });
+  const cs = data.state.clanSlice;
+  if (cs) {
+    if (cs.village && cs.village.founded) move(cs.village, 'x', 'y');
+    if (cs.companions) Object.values(cs.companions).forEach(c => { if (c.x !== null && c.x !== undefined) move(c, 'x', 'y'); });
+    if (cs.instance && cs.instance.returnPos) move(cs.instance.returnPos, 'x', 'y');
+  }
+  // Exploración antigua no corresponde a la Tierra: se siembra alrededor de cuna/jugador/aldea
+  const explored = new Set();
+  const seedAt = (cx, cy, r) => { for (let ex = Math.floor(cx) - r; ex < cx + r; ex++) for (let ey = Math.floor(cy) - r; ey < cy + r; ey++) if (Math.hypot(ex - cx, ey - cy) < r) explored.add(ex + ',' + ey); };
+  seedAt(newS[0], newS[1], 18);
+  if (data.player && !data.inCave) seedAt(data.player.worldX, data.player.worldY, 18);
+  if (cs && cs.village && cs.village.founded) seedAt(cs.village.x, cs.village.y, 18);
+  data.explored = [...explored];
+  data.state.hasCanoe = !!data.state.hasCanoe;
+}
 function migrateSave(data) {
-  // v0 -> v1: rellenar campos que antes no existían
+  const oldVersion = data.version || 0;
   data.version = SAVE_VERSION;
   data.state = data.state || {};
   if (!Array.isArray(data.state.backpack)) data.state.backpack = new Array(12).fill(null);
@@ -2491,6 +2551,8 @@ function migrateSave(data) {
   if (!data.state.dailyHistory || typeof data.state.dailyHistory !== 'object') data.state.dailyHistory = {};
   // v2 -> v3: compañeros IA, aldea, casa e instancia sin perder partida
   if (!data.state.clanSlice || typeof data.state.clanSlice !== 'object') data.state.clanSlice = null;
+  // v3 -> v4: mapa mundi real fijo
+  if (oldVersion < 4) migrateEarthCoords(data);
   return data;
 }
 function collectSave() {
@@ -2511,7 +2573,7 @@ function collectSave() {
       bonusHp: st.bonusHp || 0, bonusArmor: st.bonusArmor || 0, bonusStam: st.bonusStam || 0,
       evasionBonus: st.evasionBonus || 0, blockBonus: st.blockBonus || 0,
       mapZoom: st.mapZoom, starterGiven: !!st.starterGiven, questStage: st.questStage || 0, marks: st.marks || [], daily: st.daily || {}, dailyHistory: st.dailyHistory || {},
-      settings: st.settings || {}, clanSlice: st.clanSlice || null
+      settings: st.settings || {}, clanSlice: st.clanSlice || null, hasCanoe: !!st.hasCanoe
     },
     player: { worldX: player.worldX, worldY: player.worldY, angle: player.angle, z: 0 },
     inCave: !!inCave,
@@ -3140,127 +3202,81 @@ Tile.prototype.toString = function() { return this.color; };
 const tileCache = new Map();
 const STEP_Y = 6; // Píxeles de levantamiento vertical por cota en proyección 2.5D
 
-// Orografía planetaria determinista fija: Andes (Oeste) y Eje Alpino-Himalayo
-function getTectonicSpines(x, y) {
-  let ridge = 0;
-  if (y >= 6500 && y <= 18000) {
-    let andesX = 2200 + Math.sin(y * 0.0006) * 450;
-    let distAndes = Math.abs(x - andesX);
-    if (distAndes < 380) {
-      let p = 1 - (distAndes / 380);
-      ridge = Math.max(ridge, p * p * 0.45);
-    }
-  }
-  if (y >= 6800 && y <= 9800 && x >= 7000 && x <= 15000) {
-    let himalayaY = 8200 + Math.sin(x * 0.0005) * 350;
-    let distHima = Math.abs(y - himalayaY);
-    if (distHima < 450) {
-      let p = 1 - (distHima / 450);
-      ridge = Math.max(ridge, p * p * 0.50);
-    }
-  }
-  return ridge;
-}
-
+// --- Terreno: geografía real fija (js/earth_map.js), misma Tierra para todos ---
 function getProceduralTile(x, y) {
+  x = Math.floor(x); y = Math.floor(y);
+  // Envoltura este-oeste: el planeta es redondo; polos cerrados por hielo
+  x = ((x % EARTH.W) + EARTH.W) % EARTH.W;
+  y = Math.max(0, Math.min(EARTH.H - 1, y));
   let key = x + "," + y;
   if (tileCache.has(key)) return tileCache.get(key);
-
-  let lat = (y - 10000) / 10000;
-  let rawElev = fbm(x * 0.01, y * 0.01, 3);
-  let moist = fbm(x * 0.02 + 50, y * 0.02 + 50, 2);
-  let tempBase = 1.0 - Math.abs(lat);
-  let temp = tempBase + (fbm(x * 0.05, y * 0.05, 2) * 0.3 - 0.15);
-
-  let elev = rawElev + getTectonicSpines(x, y);
-  // Cordilleras de verdad: crestas por ruido ridge sobre tierra firme (sin comerse el mar)
-  // + anillo montañoso con pasos alrededor de cada cuna, para que haya macizos alcanzables.
-  const ridgeNoise = 1 - Math.abs(fbm(x * 0.005 + 31, y * 0.005 + 31, 3) * 2 - 1);
-  if (elev > 0.44) elev += Math.max(0, ridgeNoise - 0.68) * 0.75;
-  const SPAWN_RANGES = [[6000, 8500], [4500, 6000], [4500, 9000], [8500, 2000]];
-  for (let si = 0; si < SPAWN_RANGES.length; si++) {
-    const dxr = x - SPAWN_RANGES[si][0], dyr = y - SPAWN_RANGES[si][1];
-    const distR = Math.hypot(dxr, dyr);
-    if (distR > 130 || elev <= 0.40) continue;
-    const angR = Math.atan2(dyr, dxr);
-    const radiusR = 66 + Math.sin(angR * 3 + si * 1.7) * 13;
-    const ringR = Math.exp(-Math.pow((distR - radiusR) / 12, 2));
-    const sectorR = 0.35 + 0.65 * Math.max(0, Math.sin(angR * 2 + si * 2.3)); // sectores bajos = pasos
-    elev += ringR * sectorR * 0.34;
-  }
-
-  // Red hidrográfica continental por ruido de cresta
-  let riverNoise = Math.abs(fbm(x * 0.006 + 80, y * 0.006 + 80, 2) - 0.5);
-  let isDeepRiver = false, isShallowRiver = false;
-  if (elev >= 0.43 && elev < 0.80) {
-    if (riverNoise < 0.009) isDeepRiver = true;
-    else if (riverNoise < 0.018) isShallowRiver = true;
-  }
-
-  // Terraformación segura de la Cueva Natal
-  if (Math.hypot(x - WORLD_DOOR_X, y - WORLD_DOOR_Y) < 15) {
-    elev = Math.max(0.48, Math.min(elev, 0.58));
-    isDeepRiver = false;
-    isShallowRiver = false;
-  }
-
-  let color = '#333';
-  let cota = 0;
-  let blocked = false;
-  let speedMod = 1.0;
-  let isWater = false;
-  let waterDepth = 0;
-
-  // --- ESTRATIFICACIÓN TOPOGRÁFICA, CLIMÁTICA Y ACUÁTICA ---
-  if (elev < 0.30) {
-    // Cota 0: Océano Abisal / Mar Abierto Infinito (Barrera infranqueable por corrientes marinas)
-    color = '#081c2e'; cota = 0; blocked = true; isWater = true; waterDepth = 3;
-  } else if (elev < 0.40) {
-    // Cota 0: Aguas Costeras Someras / Marismas (Permite nadar y vadear libremente)
-    color = '#1a3c54'; cota = 0; blocked = false; isWater = true; waterDepth = 1; speedMod = 0.65;
-  } else if (elev < 0.44) {
-    // Cota 0: Litoral arenoso / Playa al nivel del mar
-    color = '#8f8164'; cota = 0; speedMod = 0.9;
-  } else if (isDeepRiver) {
-    // Cauce fluvial hondo (Permite cruzar nadando, requiere y gasta resuello)
-    color = '#163952'; cota = 1; blocked = false; isWater = true; waterDepth = 2; speedMod = 0.55;
-  } else if (isShallowRiver) {
-    // Vado fluvial limoso (Paso practicable vadeando)
-    color = '#3d5e54'; cota = 1; blocked = false; isWater = true; waterDepth = 1; speedMod = 0.70;
-  } else if (elev < 0.52) {
-    // Cota 1: Vega / Llanura aluvial
-    color = (moist > 0.5) ? '#384d2b' : '#555e3b';
-    cota = 1;
-  } else if (elev < 0.60) {
-    // Cota 2: Colina baja / Pastizal firme
-    if (temp < 0.3) color = '#788273';
-    else if (temp > 0.7) color = (moist < 0.45) ? '#a8753b' : '#234720';
-    else color = (moist > 0.55) ? '#2e3d24' : '#575e3f';
-    cota = 2;
-  } else if (elev < 0.68) {
-    // Cota 3: Lomas calizas / Media ladera
-    color = (temp < 0.35) ? '#cedce0' : '#6b6654';
-    cota = 3;
-  } else if (elev < 0.75) {
-    // Cota 4: Piedemonte y canteras de sílex
-    color = '#615949'; cota = 4; speedMod = 0.85;
-  } else if (elev < 0.82) {
-    // Cota 5: Murallón kárstico escarpado
-    color = '#4f4a3f'; cota = 5; speedMod = 0.75;
-  } else if (elev < 0.89) {
-    // Cota 6: Alta montaña / Canchal frío
-    color = '#423d38'; cota = 6; speedMod = 0.45;
-  } else if (elev < 0.95) {
-    // Cota 7: Nieves perpetuas y cornisas tardiglaciares
-    color = '#c5d3d6'; cota = 7; speedMod = 0.4; blocked = true; // cornisas: no se suben como un cuadrado
+  if (tileCache.size > 70000) tileCache.clear(); // caché por sectores, sin crecer sin fin
+  const ll = EARTH.lonLat(x + 0.5, y + 0.5);
+  const g = EARTH.info(ll.lon, ll.lat);
+  let color = '#333', cota = 0, blocked = false, speedMod = 1.0;
+  let isWater = false, waterDepth = 0, isRiver = false;
+  const elev = g.elev;
+  if (g.water === 'ocean' || g.water === 'ice' && !g.land) {
+    color = g.ice ? '#b9cdd4' : '#0a2a44'; cota = 0; blocked = true; isWater = true; waterDepth = 3;
+  } else if (g.water === 'coast') {
+    color = '#1d4a63'; cota = 0; isWater = true; waterDepth = 1; speedMod = 0.62;
+  } else if (g.water === 'lake') {
+    color = '#1a4258'; cota = 1; isWater = true; waterDepth = 2; speedMod = 0.55;
+  } else if (g.water === 'river') {
+    color = '#1d4a5e'; cota = 1; isWater = true; isRiver = true;
+    waterDepth = g.riverDepth || 1; speedMod = waterDepth === 2 ? 0.55 : 0.72;
   } else {
-    // Cota 8: Picos Inalcanzables (Everest, Chimborazo - Colisión Absoluta)
-    color = '#e3edf0'; cota = 8; blocked = true;
+    // Cota por altitud real aproximada (m)
+    if (g.coast && elev < 90) cota = 0;
+    else if (elev < 350) cota = 1;
+    else if (elev < 750) cota = 2;
+    else if (elev < 1300) cota = 3;
+    else if (elev < 2100) cota = 4;
+    else if (elev < 3000) cota = 5;
+    else if (elev < 4000) cota = 6;
+    else if (elev < 5200) cota = 7;
+    else cota = 8;
+    blocked = cota >= 7; // cornisas y picos: buscar paso
+    speedMod = [0.92, 1, 0.95, 0.88, 0.8, 0.68, 0.48, 0.4, 0.4][cota];
+    if (g.ice || (g.temp < 0.14 && elev > 500)) color = '#cfdde2';
+    else if (cota >= 6) color = '#4a423a';
+    else if (cota === 5) color = '#5d5244';
+    else if (cota === 4) color = g.moist > 0.55 ? '#4c5638' : '#6b5f49';
+    else if (cota === 3) color = g.temp < 0.3 ? '#7d8474' : (g.moist > 0.55 ? '#3d5230' : '#6d6248');
+    else if (cota === 0) color = '#c2a878'; // playa
+    else if (g.moist < 0.2) color = g.temp > 0.62 ? '#c09a58' : '#9a8a63'; // desierto / estepa seca
+    else if (g.moist < 0.36) color = g.temp > 0.6 ? '#a88d54' : '#7a7a52'; // sabana / estepa
+    else if (g.temp > 0.78 && g.moist > 0.62) color = '#1f4d2a'; // selva tropical
+    else if (g.temp < 0.3) color = '#6f7d6a'; // tundra / taiga clara
+    else if (g.moist > 0.55) color = '#33502c'; // bosque templado
+    else color = '#55663c'; // pradera
+    if (g.ice) speedMod = Math.min(speedMod, 0.55);
   }
-
-  let tileObj = new Tile(color, cota, blocked, speedMod, (isDeepRiver || isShallowRiver), temp, moist, isWater, waterDepth);
+  // Abrigo natal: valle seguro junto a la cueva de cada cuna real
+  if (typeof WORLD_DOOR_X === 'number' && Math.hypot(x - WORLD_DOOR_X, y - WORLD_DOOR_Y) < 12 && g.land && !isWater) {
+    cota = Math.min(cota, 2); blocked = false; speedMod = Math.max(speedMod, 0.9);
+  }
+  let tileObj = new Tile(color, cota, blocked, speedMod, isRiver, g.temp, g.moist, isWater, waterDepth);
+  tileObj.elevM = Math.round(elev); tileObj.lon = ll.lon; tileObj.lat = ll.lat;
+  tileObj.range = g.range || null; tileObj.riverName = g.river || null;
+  tileObj.lake = g.lake || null; tileObj.ice = !!g.ice; tileObj.coast = !!g.coast;
+  tileObj.place = EARTH.nearestPlace(ll.lon, ll.lat);
   tileCache.set(key, tileObj);
   return tileObj;
+}
+function tileAtLonLat(lon, lat) { const p = EARTH.xy(lon, lat); return getProceduralTile(p.x, p.y); }
+function updateGeoHud() {
+  const el = document.getElementById('geo-hud'); if (!el) return;
+  const show = !inCave && document.getElementById('screen-game').classList.contains('active');
+  el.style.display = show ? 'block' : 'none';
+  if (!show) return;
+  const ll = EARTH.lonLat(player.worldX, player.worldY);
+  const t = getProceduralTile(player.worldX, player.worldY);
+  const where = t.riverName ? 'Río ' + t.riverName : t.lake ? 'Lago ' + t.lake :
+    t.range ? t.range : t.place ? t.place : (t.isWater ? (t.waterDepth === 3 ? 'Mar abierto' : 'Aguas costeras') : 'Tierra firme');
+  el.innerHTML = '<b>' + where + '</b><br>' + EARTH.fmtLatLon(ll.lon, ll.lat) +
+    '<br>' + (t.isWater ? 'Nivel del mar' : Math.max(0, t.elevM) + ' m · cota ' + t.cota) +
+    (STATE.hasCanoe ? ' · 🛶 canoa' : '') + '<br><span style="opacity:.8">1 baldosa = 1 km</span>';
 }
 
 // --- SISTEMA DE FAUNA Y ECOSISTEMA PREHISTÓRICO ---
@@ -5576,28 +5592,149 @@ function drawMinimap() {
   }
 
   mCtx.fillStyle = '#fff'; mCtx.beginPath(); mCtx.arc(80, 80, 3, 0, Math.PI*2); mCtx.fill();
+  mCtx.fillStyle = '#f3e3cb'; mCtx.font = 'bold 11px Georgia,serif'; mCtx.textAlign = 'center'; mCtx.fillText('N', 80, 14);
 }
 
+const MAP_VIEW = { scale: 2.2, cx: null, cy: null }; // px por grado; centro lon/lat
+const MAP_REVEAL_ALL = new URLSearchParams(location.search).get('mapa') === 'todo'; // modo prueba
+function mapScaleForZoom(z, w) {
+  if (z >= 2) return 90;        // Local
+  if (z >= 0.5) return 24;      // Región
+  if (z >= 0.1) return 6;       // Continente
+  return Math.max(1.2, w / 365, (document.querySelector('.map-body')?.clientHeight || 600) / 215); // Planeta
+}
 function renderWorldMap() {
   const wCanv = document.getElementById('macroMapCanvas'); const panel = document.querySelector('.map-body');
-  wCanv.width = panel.clientWidth; wCanv.height = panel.clientHeight; const wCtx = wCanv.getContext('2d'); wCtx.clearRect(0,0, wCanv.width, wCanv.height);
-  const cx = wCanv.width / 2; const cy = wCanv.height / 2; const scale = STATE.mapZoom;
-  STATE.explored.forEach(tileKey => {
-    let [x, y] = tileKey.split(',').map(Number);
-    let drawX = cx + (x - player.worldX) * scale;
-    let drawY = cy + (y - player.worldY) * scale;
-    if(drawX > -10 && drawX < wCanv.width + 10 && drawY > -10 && drawY < wCanv.height + 10) {
-      wCtx.fillStyle = getProceduralTile(x, y).toString();
-      wCtx.fillRect(drawX, drawY, Math.max(1, 4 * scale), Math.max(1, 4 * scale));
-    }
-  });
-  if (STATE.explored.has(Math.floor(WORLD_DOOR_X)+","+Math.floor(WORLD_DOOR_Y))) {
-    let doorX = cx + (WORLD_DOOR_X - player.worldX) * scale;
-    let doorY = cy + (WORLD_DOOR_Y - player.worldY) * scale;
-    wCtx.fillStyle = '#c49a5b'; wCtx.beginPath(); wCtx.arc(doorX, doorY, Math.max(3, 10*scale), 0, Math.PI*2); wCtx.fill();
+  if (!wCanv || !panel) return;
+  wCanv.width = panel.clientWidth; wCanv.height = panel.clientHeight;
+  const g = wCanv.getContext('2d'); const W = wCanv.width, H = wCanv.height;
+  const pll = EARTH.lonLat(player.worldX, player.worldY);
+  if (MAP_VIEW.cx === null) { MAP_VIEW.cx = pll.lon; MAP_VIEW.cy = pll.lat; }
+  MAP_VIEW.scale = mapScaleForZoom(STATE.mapZoom, W);
+  const sc = MAP_VIEW.scale;
+  const px = lon => W / 2 + (lon - MAP_VIEW.cx) * sc;
+  const py = lat => H / 2 - (lat - MAP_VIEW.cy) * sc;
+  // Océano
+  const grad = g.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#10283e'); grad.addColorStop(0.5, '#0d3249'); grad.addColorStop(1, '#0a2236');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  const drawPoly = (poly, fill, stroke) => {
+    g.beginPath();
+    poly.forEach((pt, i) => { const X = px(pt[0]), Y = py(pt[1]); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+    g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (stroke) { g.strokeStyle = stroke; g.stroke(); }
+  };
+  const drawEllipse = (e, fill) => {
+    g.beginPath(); g.ellipse(px(e[0]), py(e[1]), Math.max(1, e[2] * sc), Math.max(1, e[3] * sc), 0, 0, Math.PI * 2);
+    g.fillStyle = fill; g.fill();
+  };
+  // Silueta mínima bajo la niebla / tierra plena en modo prueba
+  const landFill = MAP_REVEAL_ALL ? '#5d6b3f' : 'rgba(120,130,105,0.20)';
+  EARTH.LAND.forEach(p => drawPoly(p, landFill, MAP_REVEAL_ALL ? 'rgba(240,220,180,.55)' : 'rgba(200,190,160,0.28)'));
+  EARTH.BRIDGES.forEach(p => drawPoly(p, MAP_REVEAL_ALL ? '#6b7248' : 'rgba(120,130,105,0.16)'));
+  EARTH.ISLETS.forEach(e => drawEllipse(e, landFill));
+  EARTH.SEAS.forEach(p => drawPoly(p, '#0d2c44'));
+  EARTH.ICE.forEach(p => drawPoly(p, MAP_REVEAL_ALL ? '#d7e5ea' : 'rgba(200,220,228,0.30)'));
+  if (MAP_REVEAL_ALL) {
+    // Cordilleras, ríos y lagos reales
+    g.lineCap = 'round';
+    EARTH.RANGES.forEach(r => {
+      g.beginPath(); r[3].forEach((pt, i) => { const X = px(pt[0]), Y = py(pt[1]); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+      g.strokeStyle = 'rgba(235,225,205,0.85)'; g.lineWidth = Math.max(1.2, r[1] / 1600); g.stroke();
+      g.strokeStyle = 'rgba(90,70,50,0.65)'; g.lineWidth = Math.max(0.7, r[1] / 3200); g.stroke();
+    });
+    EARTH.RIVERS.forEach(r => {
+      g.beginPath(); r[2].forEach((pt, i) => { const X = px(pt[0]), Y = py(pt[1]); i ? g.lineTo(X, Y) : g.moveTo(X, Y); });
+      g.strokeStyle = 'rgba(90,170,220,0.9)'; g.lineWidth = Math.max(0.8, r[1] / 2.4); g.stroke();
+    });
+    EARTH.LAKES.forEach(L => drawEllipse([L[1], L[2], L[3], L[4]], '#2a6a94'));
   }
-  wCtx.fillStyle = '#fff'; wCtx.beginPath(); wCtx.arc(cx, cy, Math.max(3, 8*scale), 0, Math.PI*2); wCtx.fill(); wCtx.strokeStyle = '#000'; wCtx.stroke();
+  // Explorado: color real baldosa a baldosa (1 km), agregado al alejar
+  if (!MAP_REVEAL_ALL) {
+    const kmPx = sc / EARTH.KM_LON;
+    const dot = Math.max(1.6, kmPx);
+    STATE.explored.forEach(key => {
+      const c = key.indexOf(','); const x = +key.slice(0, c), y = +key.slice(c + 1);
+      const ll = EARTH.lonLat(x, y); const X = px(ll.lon), Y = py(ll.lat);
+      if (X < -4 || X > W + 4 || Y < -4 || Y > H + 4) return;
+      g.fillStyle = getProceduralTile(x, y).toString();
+      g.fillRect(X - dot / 2, Y - dot / 2, dot, dot);
+    });
+  }
+  // Etiquetas de lugares conocidos (explorados cerca o modo prueba)
+  g.font = '600 11px Georgia,serif'; g.textAlign = 'center';
+  const BIG_LABELS = new Set(['Iberia','Sáhara','Andes','Amazonía','Himalaya','Siberia','Beringia','Australia','Groenlandia','Madagascar','Patagonia','Rocosas','Congo','India','China','Arabia','Nueva Zelanda','Nueva Guinea','Japón','Escandinavia']);
+  EARTH.PLACES.forEach(p => {
+    if (sc < 3.4 && !BIG_LABELS.has(p[0])) return;
+    const X = px(p[1]), Y = py(p[2]);
+    if (X < 0 || X > W || Y < 0 || Y > H) return;
+    if (!MAP_REVEAL_ALL) {
+      const wp = EARTH.xy(p[1], p[2]);
+      let known = false;
+      for (let r = 0; r <= 220 && !known; r += 55)
+        if (STATE.explored.has(Math.floor(wp.x + r) + ',' + Math.floor(wp.y)) ||
+            STATE.explored.has(Math.floor(wp.x - r) + ',' + Math.floor(wp.y)) ||
+            STATE.explored.has(Math.floor(wp.x) + ',' + Math.floor(wp.y + r)) ||
+            STATE.explored.has(Math.floor(wp.x) + ',' + Math.floor(wp.y - r))) known = true;
+      if (!known) return;
+    }
+    g.fillStyle = 'rgba(10,8,6,.65)'; const w = g.measureText(p[0]).width + 8;
+    g.fillRect(X - w / 2, Y - 18, w, 15);
+    g.fillStyle = '#f3e3cb'; g.fillText(p[0], X, Y - 6);
+  });
+  // Marcadores: cueva, aldea, huellas, jugador
+  const marker = (wx, wy, color, r, label) => {
+    const ll = EARTH.lonLat(wx, wy); const X = px(ll.lon), Y = py(ll.lat);
+    if (X < -20 || X > W + 20 || Y < -20 || Y > H + 20) return;
+    g.fillStyle = color; g.strokeStyle = '#17120d'; g.lineWidth = 1.6;
+    g.beginPath(); g.arc(X, Y, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    if (label) { g.fillStyle = '#f3e3cb'; g.font = '700 11px Georgia,serif'; g.fillText(label, X, Y - r - 4); }
+  };
+  (STATE.marks || []).forEach(m => marker(m.x, m.y, m.own ? '#e8b477' : '#b8a888', 3.4));
+  const v = STATE.clanSlice && STATE.clanSlice.village;
+  if (v && v.founded) marker(v.x, v.y, '#ffb84d', 6, 'Aldea');
+  marker(WORLD_DOOR_X, WORLD_DOOR_Y, '#c49a5b', 5.5, 'Cueva');
+  marker(player.worldX, player.worldY, '#ffffff', 6, STATE.name || 'Tú');
+  // Escala y coordenadas
+  const kmBar = sc >= 20 ? 50 : sc >= 6 ? 200 : sc >= 2.4 ? 1000 : 2000;
+  const barPx = kmBar / EARTH.KM_LON * sc;
+  g.strokeStyle = '#f3e3cb'; g.lineWidth = 2.4;
+  g.beginPath(); g.moveTo(16, H - 18); g.lineTo(16 + barPx, H - 18); g.stroke();
+  g.fillStyle = '#f3e3cb'; g.font = '600 11px Georgia,serif'; g.textAlign = 'left';
+  g.fillText(kmBar.toLocaleString('es-ES') + ' km', 16, H - 26);
+  g.textAlign = 'right';
+  g.fillText('N ↑ · ' + EARTH.fmtLatLon(pll.lon, pll.lat), W - 14, 22);
+  const info = document.getElementById('map-info');
+  if (info) {
+    const t = getProceduralTile(player.worldX, player.worldY);
+    info.textContent = (MAP_REVEAL_ALL ? 'Modo prueba: Tierra revelada. ' : 'Niebla de guerra: solo se revela lo explorado. ') +
+      'Estás en ' + (t.place || t.range || t.riverName || 'la Tierra') + ' · ' + EARTH.fmtLatLon(pll.lon, pll.lat) +
+      ' · 1 baldosa = 1 km · Arrastra para mover el mapa.';
+  }
 }
+(function initMapPan() {
+  const c = document.getElementById('macroMapCanvas'); if (!c) return;
+  let drag = null;
+  c.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, cx: MAP_VIEW.cx, cy: MAP_VIEW.cy }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => {
+    if (!drag) return;
+    MAP_VIEW.cx = drag.cx - (e.clientX - drag.x) / MAP_VIEW.scale;
+    MAP_VIEW.cy = drag.cy + (e.clientY - drag.y) / MAP_VIEW.scale;
+    MAP_VIEW.cx = Math.max(-180, Math.min(180, MAP_VIEW.cx));
+    MAP_VIEW.cy = Math.max(-85, Math.min(85, MAP_VIEW.cy));
+    renderWorldMap();
+  });
+  const end = () => { drag = null; };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+  c.addEventListener('wheel', e => {
+    e.preventDefault();
+    const levels = [2, 0.5, 0.1, 0.02]; let i = levels.indexOf(STATE.mapZoom); if (i < 0) i = 0;
+    i = Math.max(0, Math.min(3, i + (e.deltaY > 0 ? 1 : -1)));
+    STATE.mapZoom = levels[i];
+    document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active'));
+    const btn = document.getElementById(['z-local', 'z-region', 'z-conti', 'z-mundo'][i]); if (btn) btn.classList.add('active');
+    renderWorldMap();
+  }, { passive: false });
+})();
 
 
 // ===== Terreno modelado: macizos, agua con reflejo, profundidad =====
@@ -5855,9 +5992,12 @@ function gameLoop(time) {
         let deltaCota = (destTile.cota || 0) - (currTile.cota || 0);
         let canMove = true;
 
-        if (destTile.blocked) {
+        if (destTile.blocked && !(destTile.isWater && destTile.waterDepth === 3 && STATE.hasCanoe)) {
           canMove = false;
+          if (destTile.isWater && destTile.waterDepth === 3 && !STATE.hasCanoe && Math.random() < 0.02)
+            showNotification('Mar abierto: necesitas una canoa. Acércate a la costa y pulsa Usar con 4 de madera.');
         } else if (destTile.isWater) {
+          if (destTile.waterDepth === 3) { isSwimming = false; }
           isSwimming = true;
           if (destTile.waterDepth === 2) {
             if (currentStamReal > 0) {
@@ -5895,11 +6035,11 @@ function gameLoop(time) {
         } else {
           // Deslizamiento vectorial tangencial
           let tileX = getProceduralTile(Math.floor(player.worldX + moveX), Math.floor(player.worldY));
-          if (!tileX.blocked && (tileX.isWater || ((tileX.cota - currTile.cota) < 3 && !(tileX.cota >= 6 && (tileX.cota - currTile.cota) >= 2)))) {
+          if ((!tileX.blocked || (tileX.isWater && tileX.waterDepth === 3 && STATE.hasCanoe)) && (tileX.isWater || ((tileX.cota - currTile.cota) < 3 && !(tileX.cota >= 6 && (tileX.cota - currTile.cota) >= 2)))) {
             player.worldX += moveX;
           } else {
             let tileY = getProceduralTile(Math.floor(player.worldX), Math.floor(player.worldY + moveY));
-            if (!tileY.blocked && (tileY.isWater || ((tileY.cota - currTile.cota) < 3 && !(tileY.cota >= 6 && (tileY.cota - currTile.cota) >= 2)))) {
+            if ((!tileY.blocked || (tileY.isWater && tileY.waterDepth === 3 && STATE.hasCanoe)) && (tileY.isWater || ((tileY.cota - currTile.cota) < 3 && !(tileY.cota >= 6 && (tileY.cota - currTile.cota) >= 2)))) {
               player.worldY += moveY;
             }
           }
@@ -6510,7 +6650,7 @@ function leavePlayerMark(typeOverride, phraseOverride){
   if (inCave) { showNotification('Las huellas se dejan en el exterior, donde otros puedan encontrarlas.'); return null; }
   const type = typeOverride || (document.getElementById('mark-type')||{}).value || 'huella';
   const phraseIdx = typeof phraseOverride==='number' ? phraseOverride : parseInt((document.getElementById('mark-phrase')||{}).value || '0',10);
-  const mark={id:'m'+Date.now().toString(36),x:+player.worldX.toFixed(2),y:+player.worldY.toFixed(2),biome:STATE.biome,type,phrase:MARK_PHRASES[phraseIdx]||MARK_PHRASES[0],author:STATE.name||'Superviviente',own:true,at:new Date().toISOString()};
+  const _ll=EARTH.lonLat(player.worldX,player.worldY); const mark={id:'m'+Date.now().toString(36),x:+player.worldX.toFixed(2),y:+player.worldY.toFixed(2),lon:+_ll.lon.toFixed(4),lat:+_ll.lat.toFixed(4),biome:STATE.biome,type,phrase:MARK_PHRASES[phraseIdx]||MARK_PHRASES[0],author:STATE.name||'Superviviente',own:true,at:new Date().toISOString()};
   STATE.marks.push(mark); if(STATE.marks.length>60) STATE.marks=STATE.marks.slice(-60);
   if(STATE.daily) STATE.daily.marks=(STATE.daily.marks||0)+1;
   if(STATE.questStage===1){ STATE.questStage=2; showNotification('Primera huella dejada. Vuelve con el Gran Ancestro.'); }
@@ -6536,7 +6676,7 @@ function seedClanMarks(){
 }
 function clanMarksInView(){
   ensureClanState();
-  return [...seedClanMarks(), ...STATE.marks.filter(m=>!m.biome||m.biome===STATE.biome)];
+  return [...seedClanMarks(), ...STATE.marks.filter(m=>Math.hypot(m.x-player.worldX,m.y-player.worldY)<70)];
 }
 function drawClanMark(m,sx,sy,time){
   ctx.save(); ctx.textAlign='center';
@@ -6571,7 +6711,7 @@ function buildShareUrl(){
   ensureClanState();
   const u=new URL(location.href); u.search=''; u.hash='';
   const x=inCave?WORLD_DOOR_X+1.5:player.worldX, y=inCave?WORLD_DOOR_Y:player.worldY;
-  u.searchParams.set('cuna',STATE.biome||'bosque');u.searchParams.set('x',x.toFixed(1));u.searchParams.set('y',y.toFixed(1));
+  u.searchParams.set('cuna',STATE.biome||'bosque');u.searchParams.set('x',x.toFixed(1));u.searchParams.set('y',y.toFixed(1));const _sll=EARTH.lonLat(x,y);u.searchParams.set('lon',_sll.lon.toFixed(4));u.searchParams.set('lat',_sll.lat.toFixed(4));
   if(STATE.name)u.searchParams.set('nombre',STATE.name);
   const near=STATE.marks.filter(m=>Math.hypot(m.x-x,m.y-y)<45).slice(-5);
   if(near.length)u.searchParams.set('huellas',b64encode(JSON.stringify(near)));
@@ -6589,7 +6729,9 @@ function parseSharedPlace(){
   const q=new URLSearchParams(location.search);
   if(!q.has('cuna')||!q.has('x')||!q.has('y'))return null;
   const biome=q.get('cuna'); if(!BIOMES[biome])return null;
-  const x=parseFloat(q.get('x')),y=parseFloat(q.get('y')); if(!isFinite(x)||!isFinite(y))return null;
+  let x=parseFloat(q.get('x')),y=parseFloat(q.get('y')); if(!isFinite(x)||!isFinite(y))return null;
+  if(q.has('lon')&&q.has('lat')){const p=EARTH.xy(parseFloat(q.get('lon')),parseFloat(q.get('lat')));x=p.x;y=p.y;}
+  else if(x<12000&&y<12000){const o=OLD_SPAWNS[biome];x=BIOMES[biome].startX+(x-o[0]);y=BIOMES[biome].startY+(y-o[1]);}
   let marks=[]; try{marks=JSON.parse(b64decode(q.get('huellas')||''));if(!Array.isArray(marks))marks=[];}catch(e){marks=[];}
   return {biome,x,y,name:q.get('nombre')||'',marks:marks.slice(0,10)};
 }
@@ -6739,13 +6881,15 @@ setInterval(()=>{
     const t=getProceduralTile(Math.floor(player.worldX),Math.floor(player.worldY));
     if(t){STATE.daily.maxCota=Math.max(STATE.daily.maxCota||0,t.cota||0);if(t.isWater)STATE.daily.water=1;}
   } else dailyLastPos=null;
-  checkDaily();
+  checkDaily(); updateGeoHud();
 },700);
 showSharedPanel();
 
 window.__game8000 = { get STATE() { return STATE; }, get player() { return player; },
   get inCave() { return inCave; }, set inCave(v) { inCave = v; },
   getTile: (x, y) => getProceduralTile(x, y), saveGame, readSaveRaw, continueGame, leavePlayerMark, sharePlace, exportSaveCode, importSaveCode, dailyChallenge, onAncestorTalk, toggleClanPanel,
+  EARTH, renderWorldMap, MAP_VIEW, tileAtLonLat,
+  teleportLonLat: (lon, lat) => { const p = EARTH.xy(lon, lat); window.__game8000.teleport(p.x, p.y, false); },
   teleport: (x, y, cave) => { player.worldX = x; player.worldY = y; if (typeof cave === 'boolean') inCave = cave;
     for (let ex = Math.floor(x) - 26; ex < x + 26; ex++) for (let ey = Math.floor(y) - 26; ey < y + 26; ey++) STATE.explored.add(ex + "," + ey); } };
 </script>
@@ -7462,7 +7606,8 @@ function goToInstanceEntrance(){
 // --- Interacción contextual ---
 function clanInteract(){
   ensureClanSlice();
-  if(inCave&&!isInstanceActive()&&Math.hypot(player.worldX-4.4,player.worldY-3.4)<2.8) return false; // el Ancestro manda const cs=STATE.clanSlice, v=cs.village;
+  if(inCave&&!isInstanceActive()&&Math.hypot(player.worldX-4.4,player.worldY-3.4)<2.8) return false; // el Ancestro manda
+  const cs=STATE.clanSlice, v=cs.village;
   // Revivir compañero caído
   for(const d of recruitedCompanions()){ const c=compState(d.id);
     if(c.downed&&Math.hypot(c.x-player.worldX,c.y-player.worldY)<2.6){
@@ -7489,7 +7634,7 @@ function clanInteract(){
   if(!inCave){
     const ep=instanceEntrancePos();
     if(Math.hypot(ep.x-player.worldX,ep.y-player.worldY)<2.8){ enterInstance(); return true; }
-    if(v.founded&&v.biome===STATE.biome){
+    if(v.founded){
       const casaOff=BUILDINGS.casa.off;
       if((v.buildings.casa||0)>=1&&Math.hypot(v.x+casaOff[0]-player.worldX,v.y+casaOff[1]-player.worldY)<2.8){
         toggleSlicePanel(true,'casa'); return true; }
