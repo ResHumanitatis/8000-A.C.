@@ -1517,6 +1517,43 @@
     #game-notifications{top:calc(118px + env(safe-area-inset-top))!important}
     .clan-card{padding:16px}.clan-row button{flex:1 1 42%}
   }
+
+  /* === Compañeros IA, aldea, casa e instancia === */
+  #party-hud{position:absolute;left:16px;top:150px;z-index:33;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+  .party-chip{min-width:150px;padding:6px 9px;border:1px solid rgba(201,138,61,.65);border-radius:10px 4px;background:rgba(18,13,9,.78);color:#f3e3cb;font-size:.8rem}
+  .party-chip b{font-family:var(--display-font);font-variant:small-caps;letter-spacing:.6px}
+  .party-bar{height:6px;margin-top:4px;border-radius:99px;background:#3a2c1e;overflow:hidden}
+  .party-bar i{display:block;height:100%;background:linear-gradient(90deg,#b84226,#e8b477)}
+  .party-chip.downed{opacity:.65;border-color:#b84226}
+  #slice-panel{position:absolute;inset:0;z-index:95;display:none;align-items:center;justify-content:center;padding:14px;background:rgba(5,4,3,.8);backdrop-filter:blur(4px)}
+  #slice-panel.active{display:flex}
+  .slice-card{width:min(760px,100%);max-height:calc(100dvh - 28px);overflow-y:auto;padding:20px;border:1px solid var(--ochre,#c98a3d);border-radius:18px 6px 18px 7px;background:var(--stone-noise),linear-gradient(160deg,#2c2318,#17120d);color:#f3e3cb;box-shadow:0 24px 60px rgba(0,0,0,.75)}
+  .slice-card h2{font-family:var(--display-font);font-variant:small-caps;letter-spacing:2px;margin:0 40px 6px 0}
+  .slice-card h3{font-family:var(--display-font);font-variant:small-caps;letter-spacing:1.5px;color:#e8b477;margin:16px 0 8px}
+  .slice-card p{line-height:1.45;color:#e6d2b8}
+  .slice-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .slice-card button,.slice-card select{min-height:48px;padding:10px 14px;border:1px solid #6b543a;border-radius:12px 4px 12px 5px;background:linear-gradient(180deg,#3d2f1f,#241b12);color:#f3e3cb;font-family:var(--display-font);font-variant:small-caps;letter-spacing:1px;cursor:pointer}
+  .slice-card button.primary,.slice-tabs button.active{background:linear-gradient(180deg,#7a4a22,#4a2c14);border-color:#e8b477}
+  .slice-card button:disabled{opacity:.45;cursor:not-allowed}
+  .slice-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .slice-item{padding:12px;border:1px solid rgba(201,138,61,.45);border-radius:14px 5px;background:rgba(0,0,0,.24)}
+  .slice-item h4{margin:0 0 4px;font-family:var(--display-font);font-variant:small-caps;letter-spacing:1px;color:#f0cf9a}
+  .slice-item p{margin:4px 0;font-size:.9rem}
+  .slice-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .slice-row button{flex:1 1 auto}
+  .slice-note{font-size:.88rem;opacity:.92}
+  .res-line{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .res-line span{padding:6px 10px;border:1px solid #6b543a;border-radius:99px;background:rgba(0,0,0,.3)}
+  #house-room{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:12px 0;padding:12px;border:2px solid #6b543a;border-radius:16px 6px;background:linear-gradient(180deg,var(--house-wall,#5a4030) 0 34%,#3a2a1c 34% 100%)}
+  .house-cell{min-height:64px;display:flex;align-items:center;justify-content:center;text-align:center;padding:4px;border:1px dashed rgba(243,227,203,.35);border-radius:10px 4px;background:rgba(0,0,0,.18);color:#f3e3cb;cursor:pointer;font-size:.78rem}
+  .house-cell.filled{border-style:solid;background:rgba(122,74,34,.55)}
+  .house-cell.selected{outline:2px solid #e8b477}
+  @media (max-width:820px){
+    #party-hud{left:8px;top:calc(132px + env(safe-area-inset-top))}
+    .party-chip{min-width:118px;font-size:.72rem;padding:5px 7px}
+    .slice-card{padding:16px}
+    .house-cell{min-height:52px;font-size:.68rem}
+  }
 </style>
 </head>
 <body>
@@ -1709,6 +1746,21 @@
       </div>
     </div>
   </div>
+    <div id="party-hud" aria-live="polite"></div>
+  <div id="slice-panel" role="dialog" aria-label="Grupo, aldea, casa e instancia">
+    <div class="slice-card">
+      <button type="button" class="clan-close" onclick="toggleSlicePanel(false)" aria-label="Cerrar">✕</button>
+      <h2 id="slice-title">Grupo y aldea</h2>
+      <p class="slice-note">Compañeros inteligentes en solitario: la misma dinámica de grupo, aldea y casa que un online, sin servidor. Órdenes, tareas y progreso se guardan en tu partida.</p>
+      <div class="slice-tabs" role="tablist">
+        <button type="button" data-slice-tab="grupo" onclick="setSliceTab('grupo')">Grupo</button>
+        <button type="button" data-slice-tab="aldea" onclick="setSliceTab('aldea')">Aldea</button>
+        <button type="button" data-slice-tab="casa" onclick="setSliceTab('casa')">Casa</button>
+        <button type="button" data-slice-tab="instancia" onclick="setSliceTab('instancia')">Santuario</button>
+      </div>
+      <div id="slice-body"></div>
+    </div>
+  </div>
   <div id="save-toast" aria-live="polite"></div>
   <canvas id="gameCanvas" ondragover="allowDrop(event)" ondrop="dropToWorld(event)" onmousedown="handleCanvasMouseDown(event)" oncontextmenu="handleRightClick(event)"></canvas>
   <div id="minimap-container"><canvas id="minimapCanvas" width="160" height="160"></canvas></div>
@@ -1858,6 +1910,8 @@
       <button type="button" onclick="toggleTouchPause(); TransformTable.toggleUI()">Taller</button>
       <button type="button" onclick="saveGame('manual'); toggleTouchPause()">Guardar avance</button>
       <button type="button" onclick="toggleTouchPause(false); toggleClanPanel(true)">Clan y huellas</button>
+      <button type="button" onclick="toggleTouchPause(false); toggleSlicePanel(true,'grupo')">Grupo y compañeros</button>
+      <button type="button" onclick="toggleTouchPause(false); toggleSlicePanel(true,'aldea')">Aldea y casa</button>
       <button type="button" onclick="toggleTouchPause(false); sharePlace()">Compartir este lugar</button>
       <button type="button" onclick="deleteSaveAndRestart()">Borrar partida guardada</button>
     </div>
@@ -1877,6 +1931,8 @@
         <button class="inv-btn-hud" onclick="toggleInventory()">Ficha</button>
         <button class="inv-btn-hud" onclick="toggleMap()">Mapa</button>
         <button class="inv-btn-hud" onclick="toggleClanPanel(true)">Clan</button>
+        <button class="inv-btn-hud" onclick="toggleSlicePanel(true,'grupo')">Grupo</button>
+        <button class="inv-btn-hud" onclick="toggleSlicePanel(true,'aldea')">Aldea</button>
         <button class="inv-btn-hud" onclick="TransformTable.toggleUI()" style="border-color: #c49a5b; color: #ebd3be;">Taller <svg class="pictogram" viewBox="0 0 64 64" fill="none" stroke="#c98a3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 22c10-8 24-10 36-4l-4 10c-8-4-18-3-26 3z"/><path d="M30 28 L18 56"/></svg></button>
       </div>
     </div>
@@ -2393,7 +2449,7 @@ function touchInteract() {
     if (el) el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); });
   };
   bind('touch-attack', touchAttack);
-  bind('touch-interact', touchInteract);
+  bind('touch-interact', () => touchInteract());
   bind('touch-jump', touchJump);
 })();
 function setMapZoom(level, btnId) { STATE.mapZoom = level; document.querySelectorAll('.zoom-btn').forEach(b => b.classList.remove('active')); document.getElementById(btnId).classList.add('active'); renderWorldMap(); }
@@ -2401,7 +2457,7 @@ function setMapZoom(level, btnId) { STATE.mapZoom = level; document.querySelecto
 
 // ===== Guardado persistente local (localStorage, versionado) =====
 const SAVE_KEY = '8000ac-save-v1';
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 let saveReady = false; // true cuando hay partida en curso que merece autoguardado
 function saveToast(msg) {
   const el = document.getElementById('save-toast'); if (!el) return;
@@ -2433,6 +2489,8 @@ function migrateSave(data) {
   if (!Array.isArray(data.state.marks)) data.state.marks = [];
   if (!data.state.daily || typeof data.state.daily !== 'object') data.state.daily = {};
   if (!data.state.dailyHistory || typeof data.state.dailyHistory !== 'object') data.state.dailyHistory = {};
+  // v2 -> v3: compañeros IA, aldea, casa e instancia sin perder partida
+  if (!data.state.clanSlice || typeof data.state.clanSlice !== 'object') data.state.clanSlice = null;
   return data;
 }
 function collectSave() {
@@ -2453,7 +2511,7 @@ function collectSave() {
       bonusHp: st.bonusHp || 0, bonusArmor: st.bonusArmor || 0, bonusStam: st.bonusStam || 0,
       evasionBonus: st.evasionBonus || 0, blockBonus: st.blockBonus || 0,
       mapZoom: st.mapZoom, starterGiven: !!st.starterGiven, questStage: st.questStage || 0, marks: st.marks || [], daily: st.daily || {}, dailyHistory: st.dailyHistory || {},
-      settings: st.settings || {}
+      settings: st.settings || {}, clanSlice: st.clanSlice || null
     },
     player: { worldX: player.worldX, worldY: player.worldY, angle: player.angle, z: 0 },
     inCave: !!inCave,
@@ -2487,7 +2545,7 @@ function applySave(data) {
   inCave = !!data.inCave;
   player.worldX = data.player.worldX; player.worldY = data.player.worldY;
   player.angle = data.player.angle || 0; player.z = 0; player.vz = 0; player.isMoving = false;
-  ensureClanState(); saveReady = true; updateObjective();
+  ensureClanState(); if (typeof ensureClanSlice==='function'){ ensureClanSlice(); if(STATE.clanSlice.instance.active){ STATE.clanSlice.instance.active=false; } } if (typeof renderPartyHud==='function') renderPartyHud(); saveReady = true; updateObjective();
 }
 function continueGame() {
   const data = readSaveRaw(); if (!data) { showSavePanel(); return; }
@@ -2747,7 +2805,7 @@ function finishCreation() {
   STATE.backpack = new Array(12).fill(null); STATE.explored = new Set();
   STATE.currentHp = undefined; STATE.attributePoints = 3; STATE.lifePoints = 3; STATE.knowledgePoints = 5;
   STATE.unlockedLifeNodes = []; STATE.unlockedKnowledgeNodes = []; STATE.unlockedNodes = [];
-  STATE.classId = 'guerrero'; STATE.selectedClass = null; STATE.starterGiven = false; STATE.questStage = 0; STATE.marks = []; STATE.daily = {}; STATE.dailyHistory = {}; ensureClanState();
+  STATE.classId = 'guerrero'; STATE.selectedClass = null; STATE.starterGiven = false; STATE.questStage = 0; STATE.marks = []; STATE.daily = {}; STATE.dailyHistory = {}; ensureClanState(); if (typeof resetClanSlice==='function') resetClanSlice();
   WORLD_ITEMS.length = 0; inCave = true; player.worldX = 2; player.worldY = 5; player.z = 0; player.vz = 0;
   saveReady = true; updateObjective(); saveGame('auto');
   goToScreen('screen-outro');
@@ -5746,6 +5804,9 @@ function gameLoop(time) {
   if (!STATE.paused && !inCave && typeof updateFauna === 'function') {
     updateFauna(1 / 60, time);
   }
+  if (!STATE.paused && typeof updateCompanions === 'function') {
+    updateCompanions(1 / 60, time);
+  }
 
   if (!STATE.paused && !STATE.invOpen && !STATE.mapOpen) {
     let dx = 0, dy = 0;
@@ -5774,7 +5835,7 @@ function gameLoop(time) {
         let nextY = player.worldY + moveY;
 
         // Salida hacia el exterior por el flanco derecho
-        if (nextX >= 9.0 && nextY <= 7.0) {
+        if (!(typeof isInstanceActive==='function' && isInstanceActive()) && nextX >= 9.0 && nextY <= 7.0) {
           transitionZone();
           return;
         }
@@ -6162,8 +6223,8 @@ function gameLoop(time) {
     }
   });
 
-  if (inCave) {
-    const npcs = [{x: 6, y: 4, skin: '#c29b7a', cloth: '#3d3a35', phase: 0}, {x: 7, y: 6, skin: '#a67246', cloth: '#4a3222', phase: 1}, {x: 5, y: 7, skin: '#855127', cloth: '#3a271d', phase: 2}];
+  if (inCave && !(typeof isInstanceActive==='function' && isInstanceActive())) {
+    const npcs = []; const _oldNpcs = [{x: 6, y: 4, skin: '#c29b7a', cloth: '#3d3a35', phase: 0}, {x: 7, y: 6, skin: '#a67246', cloth: '#4a3222', phase: 1}, {x: 5, y: 7, skin: '#855127', cloth: '#3a271d', phase: 2}];
     const fireX = (6 - 5) * (TILE_W / 2) - camX + cx; const fireY = (6 + 5) * (TILE_H / 2) - camY + cy;
     if (!drawAnimeSprite(ctx, 'hoguera', fireX, fireY + 12, 62 + Math.sin(time * 0.02) * 3, false, null)) {
       ctx.fillStyle = '#1c100b'; ctx.fillRect(fireX - 15, fireY - 10, 30, 10);
@@ -6246,6 +6307,7 @@ function gameLoop(time) {
     if (msx > -90 && msx < width + 90 && msy > -120 && msy < height + 60)
       entities.push({ depth: m.x + m.y + 0.12, draw: () => drawClanMark(m, msx, msy, time) });
   });
+  if (typeof addClanDrawables === 'function') addClanDrawables(entities, camX, camY, cx, cy, time);
   entities.sort((a, b) => a.depth - b.depth).forEach(e => e.draw());
 
   if (inCave) {
@@ -6289,8 +6351,8 @@ function gameLoop(time) {
     ctx.fillText('SALIDA AL EXTERIOR ➔', exitSx2, exitSy2 - 108 + Math.sin(time * 0.005) * 3);
     const ancX2 = (4.4 - 3.4) * (TILE_W / 2) - camX + cx, ancY2 = (4.4 + 3.4) * (TILE_H / 2) - camY + cy;
     ctx.font = 'bold 11px sans-serif'; ctx.fillStyle = '#f0cf9a';
-    ctx.fillText('EL GRAN ANCESTRO', ancX2, ancY2 - 100);
-    if (Math.hypot(player.worldX - 4.4, player.worldY - 3.4) < 2.6) {
+    if (!(typeof isInstanceActive==='function' && isInstanceActive())) ctx.fillText('EL GRAN ANCESTRO', ancX2, ancY2 - 100);
+    if (!(typeof isInstanceActive==='function' && isInstanceActive()) && Math.hypot(player.worldX - 4.4, player.worldY - 3.4) < 2.6) {
       const lines = ['«Buscas la vida que no se apaga, como Gilgamesh.»', '«Primero aprende a leer la piedra, el río y la hierba.»'];
       ctx.font = '12px Georgia, serif';
       const bw = Math.min(330, width - 24);
@@ -6686,6 +6748,826 @@ window.__game8000 = { get STATE() { return STATE; }, get player() { return playe
   getTile: (x, y) => getProceduralTile(x, y), saveGame, readSaveRaw, continueGame, leavePlayerMark, sharePlace, exportSaveCode, importSaveCode, dailyChallenge, onAncestorTalk, toggleClanPanel,
   teleport: (x, y, cave) => { player.worldX = x; player.worldY = y; if (typeof cave === 'boolean') inCave = cave;
     for (let ex = Math.floor(x) - 26; ex < x + 26; ex++) for (let ey = Math.floor(y) - 26; ey < y + 26; ey++) STATE.explored.add(ex + "," + ey); } };
+</script>
+
+<script>
+// ===== Compañeros inteligentes, aldea, casa e instancia (vertical slice) =====
+// Un jugador fuerte: grupo IA con roles, evolución cueva -> aldea -> casa,
+// y una instancia en solitario. Sin servidor; todo persiste en el guardado.
+const COMPANION_DEFS = [
+  { id:'brak', name:'Brak', clase:'Guerrero', role:'Tanque', maxHp:190, dmg:15, range:1.8, speed:0.115, filter:'brightness(.92) saturate(1.1)', skin:'#a67246', cloth:'#4a3222',
+    personality:'Muro de carne y risa fácil. Se pone delante sin que se lo pidas.',
+    phrases:['«Detrás de mí. Yo aguanto.»','«¡Ven aquí, bestia!»','«Un clan no retrocede.»'],
+    conditionText:'Completa la primera misión del Gran Ancestro y háblale a Brak en la cueva.',
+    canRecruit:()=> (STATE.questStage||0) >= 3, home:()=>({x:7.6,y:3.1,cave:true}) },
+  { id:'sela', name:'Sela', clase:'Arquera', role:'Cazadora · daño', maxHp:115, dmg:21, range:5.6, speed:0.13, filter:'sepia(.3) hue-rotate(6deg)', skin:'#c29b7a', cloth:'#3d3a35',
+    personality:'Ojo de halcón y poca paciencia. Caza antes de que parpadees.',
+    phrases:['«Ya lo tengo en la mira.»','«No corras. Yo disparo.»','«La presa no sabe que ya cayó.»'],
+    conditionText:'Deja tu primera huella en el exterior; Sela seguirá tu rastro junto a la cueva.',
+    canRecruit:()=> (STATE.marks||[]).length >= 1, home:()=>({x:WORLD_DOOR_X+4.2,y:WORLD_DOOR_Y+2.0,cave:false}) },
+  { id:'numa', name:'Numa', clase:'Chamán', role:'Apoyo · curación', maxHp:110, dmg:11, range:4.2, speed:0.12, filter:'brightness(1.08) saturate(.8)', skin:'#855127', cloth:'#3a271d',
+    personality:'Habla con el humo y cura con las manos. Calma en plena pelea.',
+    phrases:['«Respira. El humo te sostiene.»','«La herida no es el final.»','«Los ancestros miran. No caigas.»'],
+    conditionText:'Funda tu campamento/aldea; Numa vendrá a cuidar su hoguera.',
+    canRecruit:()=> !!(STATE.clanSlice && STATE.clanSlice.village && STATE.clanSlice.village.founded), home:()=> villageHome(7,6) },
+  { id:'ika', name:'Ika', clase:'Pícara', role:'Recolectora', maxHp:120, dmg:15, range:1.6, speed:0.145, filter:'brightness(1.02) hue-rotate(-8deg)', skin:'#b98a5e', cloth:'#54402a',
+    personality:'Manos rápidas y bolsillos siempre llenos. Encuentra lo que otros pisan.',
+    phrases:['«¡Mira lo que había bajo la piedra!»','«Yo junto, tú decides.»','«Nada se desperdicia.»'],
+    conditionText:'Construye el almacén de la aldea (o sube la aldea a nivel 2); Ika querrá llenarlo.',
+    canRecruit:()=> { const v=STATE.clanSlice&&STATE.clanSlice.village; return !!(v&&v.founded&&((v.buildings.almacen||0)>=1||villageLevel()>=2)); }, home:()=> villageHome(5,7) },
+];
+const BUILDINGS = {
+  hoguera:{name:'Hoguera central', desc:'Corazón de la aldea: cura, reúne y da nivel.', costs:[null,{madera:4,piedra:2},{madera:8,piedra:6},{madera:14,piedra:12,comida:4}], off:[0,0]},
+  tienda:{name:'Tienda de pieles', desc:'Techo para el clan. Descanso y recuperación.', costs:[null,{madera:6,piel:2},{madera:12,piel:5},{madera:20,piel:10}], off:[-2.4,-1.5]},
+  taller:{name:'Taller de sílex', desc:'Banco de talla: compañeros más eficaces recolectando.', costs:[null,{madera:5,piedra:5},{madera:10,piedra:12},{madera:18,piedra:22}], off:[2.4,-1.7]},
+  almacen:{name:'Almacén', desc:'Guarda recursos y atrae a Ika la recolectora.', costs:[null,{madera:8,piedra:2},{madera:16,piedra:6},{madera:26,piedra:12}], off:[-2.6,1.8]},
+  empalizada:{name:'Empalizada', desc:'Estacas contra fieras. La aldea se siente segura.', costs:[null,{madera:12},{madera:24,piedra:4},{madera:40,piedra:10}], off:[0,3.4]},
+  casa:{name:'Tu casa', desc:'Parcela propia tipo housing: interior decorable y trofeos.', costs:[null,{madera:10,piedra:4,piel:2},{madera:20,piedra:10,piel:6},{madera:34,piedra:20,piel:12}], off:[2.8,2.0]},
+};
+const FURNITURE = [
+  {id:'hoguera',name:'Hoguera',icon:'🔥'},{id:'lecho',name:'Lecho de pieles',icon:'🛏'},
+  {id:'mesa',name:'Mesa de talla',icon:'🪵'},{id:'trofeo',name:'Trofeo de caza',icon:'🦌'},
+  {id:'pintura',name:'Pintura rupestre',icon:'🎨'},{id:'cesto',name:'Cesto de bayas',icon:'🧺'},
+  {id:'estandarte',name:'Estandarte',icon:'🚩'},{id:'altar',name:'Altar del Ancestro',icon:'🪨'},
+];
+let sliceTab = 'grupo';
+let houseSelectedFurniture = 'hoguera';
+let houseSelectedCell = -1;
+let instanceEnemies = [];
+let sliceLastTime = 0;
+let sliceUiTimer = 0;
+
+function defaultClanSlice(){
+  const companions = {};
+  COMPANION_DEFS.forEach(d=>{ companions[d.id]={recruited:false,order:'seguir',task:'seguir',hp:d.maxHp,level:1,xp:0,x:null,y:null,downed:false}; });
+  return { companions,
+    village:{founded:false,x:0,y:0,biome:null,buildings:{hoguera:0,tienda:0,taller:0,almacen:0,empalizada:0,casa:0},resources:{madera:0,piedra:0,piel:0,comida:0}},
+    house:{wall:'#5a4030',banner:'☀',skins:'Pieles de ciervo',items:[{id:'h1',type:'hoguera',cell:14},{id:'h2',type:'lecho',cell:7},{id:'h3',type:'pintura',cell:2}]},
+    instance:{clears:0,active:false,returnPos:null,rewardClaimed:false},
+    tutorialSeen:false };
+}
+function ensureClanSlice(){
+  if(!STATE.clanSlice || typeof STATE.clanSlice!=='object') STATE.clanSlice=defaultClanSlice();
+  const cs=STATE.clanSlice, def=defaultClanSlice();
+  // Mutar en sitio: nunca reemplazar objetos vivos (referencias en curso se perderían)
+  if(!cs.companions) cs.companions={};
+  COMPANION_DEFS.forEach(d=>{ if(!cs.companions[d.id]) cs.companions[d.id]=def.companions[d.id];
+    else for(const k in def.companions[d.id]) if(cs.companions[d.id][k]===undefined) cs.companions[d.id][k]=def.companions[d.id][k]; });
+  if(!cs.village) cs.village=def.village;
+  for(const k in def.village) if(cs.village[k]===undefined) cs.village[k]=def.village[k];
+  if(!cs.village.buildings) cs.village.buildings=def.village.buildings;
+  for(const k in def.village.buildings) if(cs.village.buildings[k]===undefined) cs.village.buildings[k]=0;
+  if(!cs.village.resources) cs.village.resources=def.village.resources;
+  for(const k in def.village.resources) if(cs.village.resources[k]===undefined) cs.village.resources[k]=0;
+  if(!cs.house) cs.house=def.house;
+  for(const k in def.house) if(cs.house[k]===undefined) cs.house[k]=def.house[k];
+  if(!Array.isArray(cs.house.items)) cs.house.items=def.house.items;
+  if(!cs.instance) cs.instance=def.instance;
+  for(const k in def.instance) if(cs.instance[k]===undefined) cs.instance[k]=def.instance[k];
+  return cs;
+}
+function resetClanSlice(){ STATE.clanSlice=defaultClanSlice(); instanceEnemies=[]; renderPartyHud(); }
+function villageHome(caveX,caveY){
+  const v=ensureClanSlice().village;
+  return v.founded ? {x:v.x+1.6,y:v.y+1.2,cave:false} : {x:caveX,y:caveY,cave:true};
+}
+function compState(id){ return ensureClanSlice().companions[id]; }
+function compDef(id){ return COMPANION_DEFS.find(d=>d.id===id); }
+function recruitedCompanions(){ ensureClanSlice(); return COMPANION_DEFS.filter(d=>compState(d.id).recruited); }
+function isInstanceActive(){ return !!(STATE.clanSlice && STATE.clanSlice.instance && STATE.clanSlice.instance.active); }
+function villageLevel(){
+  const v=ensureClanSlice().village; if(!v.founded) return 0;
+  const sum=Object.values(v.buildings).reduce((a,b)=>a+(b||0),0);
+  return Math.max(1, Math.min(5, 1+Math.floor(sum/3)));
+}
+// --- Recursos: mochila + almacén de aldea ---
+function resourceOfItem(name){
+  const n=(name||'').toLowerCase();
+  if(n.includes('madera')) return 'madera';
+  if(n.includes('sílex')||n.includes('silex')||n.includes('piedra')||n.includes('hueso')) return 'piedra';
+  if(n.includes('piel')||n.includes('cuero')||n.includes('manto')) return 'piel';
+  if(n.includes('carne')||n.includes('baya')) return 'comida';
+  return null;
+}
+function resourceCounts(){
+  const v=ensureClanSlice().village;
+  const out={madera:v.resources.madera||0,piedra:v.resources.piedra||0,piel:v.resources.piel||0,comida:v.resources.comida||0};
+  (STATE.backpack||[]).forEach(it=>{ if(!it) return; const r=resourceOfItem(it.name); if(r) out[r]+=(it.count||1); });
+  return out;
+}
+function canAfford(cost){ const have=resourceCounts(); return Object.entries(cost||{}).every(([k,n])=>have[k]>=n); }
+function costText(cost){ return Object.entries(cost||{}).map(([k,n])=>`${n} ${k}`).join(' · ')||'gratis'; }
+function payCost(cost){
+  if(!canAfford(cost)) return false;
+  const v=ensureClanSlice().village;
+  for(const [res,need0] of Object.entries(cost||{})){
+    let need=need0;
+    for(let i=0;i<STATE.backpack.length && need>0;i++){
+      const it=STATE.backpack[i]; if(!it||resourceOfItem(it.name)!==res) continue;
+      const take=Math.min(need,it.count||1); need-=take;
+      if((it.count||1)>take) it.count-=take; else STATE.backpack[i]=null;
+    }
+    if(need>0) v.resources[res]=Math.max(0,(v.resources[res]||0)-need);
+  }
+  if(typeof updateInventoryUI==='function') updateInventoryUI();
+  return true;
+}
+function gainResource(res,n,quiet){
+  const v=ensureClanSlice().village;
+  v.resources[res]=(v.resources[res]||0)+n;
+  if(!quiet) showNotification(`+${n} ${res} para la aldea.`);
+}
+// --- Reclutamiento y órdenes ---
+function recruitCompanion(id){
+  ensureClanSlice(); const d=compDef(id), c=compState(id);
+  if(c.recruited){ showNotification(d.name+' ya camina contigo.'); return false; }
+  if(!d.canRecruit()){ showNotification(d.name+': '+d.conditionText); return false; }
+  c.recruited=true; c.order='seguir'; c.task='seguir'; c.hp=d.maxHp; c.downed=false;
+  c.x=player.worldX+1.2; c.y=player.worldY+0.8;
+  showNotification(`${d.name} (${d.clase} · ${d.role}) se une a tu grupo. ${d.phrases[0]}`);
+  renderPartyHud(); renderSlicePanel(); updateObjective(); saveGame('auto');
+  return true;
+}
+function setCompanionOrder(id,order){
+  const c=compState(id); c.order=order; if(order!=='esperar') c.task='seguir';
+  showNotification(`${compDef(id).name}: orden «${order}».`);
+  renderSlicePanel(); saveGame('auto');
+}
+function setCompanionTask(id,task){
+  const c=compState(id); c.task=task; if(task!=='seguir') c.order='esperar';
+  showNotification(task==='seguir' ? `${compDef(id).name} vuelve a tu grupo.` : `${compDef(id).name} queda en la aldea: ${task}.`);
+  renderSlicePanel(); saveGame('auto');
+}
+function companionPhrase(d){ return d.phrases[Math.floor(Math.random()*d.phrases.length)]; }
+// --- Aldea y casa ---
+function villageSpotValid(x,y){
+  if(inCave) return 'Sal al exterior: la aldea nace bajo el cielo.';
+  const t=getProceduralTile(Math.floor(x),Math.floor(y));
+  if(!t||t.isWater) return 'Aquí hay agua. Busca tierra firme.';
+  if(t.blocked||t.cota>=5) return 'Demasiada roca o altura. Busca un llano cota baja.';
+  if(Math.hypot(x-WORLD_DOOR_X,y-WORLD_DOOR_Y)<3.5) return 'Aléjate un poco de la boca de la cueva.';
+  return null;
+}
+function foundVillage(){
+  ensureClanSlice(); const v=STATE.clanSlice.village;
+  if(v.founded){ showNotification('Tu aldea ya existe. Vuelve a su hoguera.'); return false; }
+  const err=villageSpotValid(player.worldX,player.worldY);
+  if(err){ showNotification(err); return false; }
+  const cost={madera:6,piedra:4};
+  if(!payCost(cost)){ showNotification('Para fundar el campamento necesitas '+costText(cost)+'. Recolecta o caza primero.'); return false; }
+  v.founded=true; v.x=+player.worldX.toFixed(2); v.y=+player.worldY.toFixed(2); v.biome=STATE.biome;
+  v.buildings.hoguera=1;
+  showNotification('¡Campamento fundado! Hoguera central encendida. Ahora: tienda, almacén y tu casa.');
+  renderSlicePanel(); updateObjective(); saveGame('auto');
+  return true;
+}
+function buildBuilding(key){
+  ensureClanSlice(); const v=STATE.clanSlice.village, b=BUILDINGS[key];
+  if(!v.founded){ showNotification('Primero funda el campamento en el exterior.'); return false; }
+  const lvl=v.buildings[key]||0;
+  if(lvl>=3){ showNotification(b.name+' ya está al máximo.'); return false; }
+  const cost=b.costs[lvl+1];
+  if(!payCost(cost)){ showNotification(`Para ${b.name} nivel ${lvl+1} necesitas ${costText(cost)}.`); return false; }
+  v.buildings[key]=lvl+1;
+  showNotification(`${b.name} nivel ${lvl+1}. Aldea nivel ${villageLevel()}.`);
+  if(key==='casa'&&lvl===0) showNotification('Tu casa está lista: entra desde la pestaña Casa y decórala.');
+  renderSlicePanel(); updateObjective(); saveGame('auto');
+  return true;
+}
+function depositResources(){
+  ensureClanSlice(); const v=STATE.clanSlice.village; let moved=0;
+  STATE.backpack.forEach((it,i)=>{ if(!it) return; const r=resourceOfItem(it.name); if(!r) return;
+    v.resources[r]=(v.resources[r]||0)+(it.count||1); moved+=(it.count||1); STATE.backpack[i]=null; });
+  showNotification(moved?`Depositados ${moved} recursos en el almacén.`:'No llevas recursos que depositar.');
+  if(typeof updateInventoryUI==='function') updateInventoryUI();
+  renderSlicePanel(); saveGame('auto');
+}
+function setHouseStyle(kind,value){
+  const h=ensureClanSlice().house; h[kind]=value; renderSlicePanel(); saveGame('auto');
+}
+function houseCellClick(cell){
+  const h=ensureClanSlice().house;
+  const existing=h.items.find(it=>it.cell===cell);
+  if(existing && houseSelectedCell===cell){ houseSelectedCell=-1; renderSlicePanel(); return; }
+  if(existing){ houseSelectedCell=cell; houseSelectedFurniture=existing.type; renderSlicePanel(); return; }
+  if(houseSelectedCell>=0){
+    const it=h.items.find(i=>i.cell===houseSelectedCell);
+    if(it){ it.cell=cell; houseSelectedCell=-1; showNotification('Mueble movido. Tu casa recuerda su sitio.'); renderSlicePanel(); saveGame('auto'); return; }
+  }
+  h.items.push({id:'h'+Date.now().toString(36),type:houseSelectedFurniture,cell});
+  showNotification('Colocado: '+(FURNITURE.find(f=>f.id===houseSelectedFurniture)||{}).name+'.');
+  renderSlicePanel(); saveGame('auto');
+}
+function removeHouseItem(){
+  const h=ensureClanSlice().house;
+  if(houseSelectedCell<0){ showNotification('Toca primero un mueble colocado.'); return; }
+  h.items=h.items.filter(it=>it.cell!==houseSelectedCell); houseSelectedCell=-1;
+  renderSlicePanel(); saveGame('auto');
+}
+// --- Instancia: Santuario Hundido ---
+function instanceEntrancePos(){
+  const v=ensureClanSlice().village;
+  return v.founded ? {x:v.x,y:v.y-3.6} : {x:WORLD_DOOR_X+5.2,y:WORLD_DOOR_Y-3.2};
+}
+function enterInstance(){
+  ensureClanSlice(); const cs=STATE.clanSlice;
+  if(isInstanceActive()){ showNotification('Ya estás en el Santuario Hundido.'); return false; }
+  if(inCave){ showNotification('Sal al exterior y busca la piedra del Santuario Hundido.'); return false; }
+  if(recruitedCompanions().length<1){ showNotification('No entres solo: recluta al menos un compañero (Brak, tras la misión del Ancestro).'); return false; }
+  cs.instance.returnPos={x:player.worldX,y:player.worldY};
+  cs.instance.active=true; cs.instance.rewardClaimed=false;
+  inCave=true; player.worldX=1.4; player.worldY=5; player.z=0; player.vz=0;
+  const scale=1+recruitedCompanions().length*0.22+(cs.instance.clears||0)*0.25;
+  instanceEnemies=[
+    {id:'e1',name:'Lobo de Sombra',x:5.2,y:3.2,hp:Math.round(55*scale),maxHp:Math.round(55*scale),dmg:8,speed:0.075,boss:false,cd:0,angle:0,moving:false},
+    {id:'e2',name:'Lobo de Sombra',x:5.8,y:6.8,hp:Math.round(55*scale),maxHp:Math.round(55*scale),dmg:8,speed:0.075,boss:false,cd:0,angle:0,moving:false},
+    {id:'e3',name:'Guardián de Piedra',x:7.2,y:5,hp:Math.round(100*scale),maxHp:Math.round(100*scale),dmg:11,speed:0.05,boss:false,cd:0,angle:0,moving:false},
+    {id:'boss',name:'Oso Ancestral',x:8.6,y:5,hp:Math.round(205*scale),maxHp:Math.round(205*scale),dmg:15,speed:0.055,boss:true,cd:0,angle:0,moving:false},
+  ];
+  recruitedCompanions().forEach((d,i)=>{ const c=compState(d.id); if(c.task==='seguir'){ c.x=1.2+i*0.5; c.y=4+i*0.7; c.downed=false; if(c.hp<=0)c.hp=d.maxHp*0.5; } });
+  toggleSlicePanel(false);
+  showNotification('Santuario Hundido: derrota a los guardianes y al Oso Ancestral. Tu grupo entra contigo.');
+  updateObjective(); saveGame('auto');
+  return true;
+}
+function exitInstance(completed){
+  const cs=ensureClanSlice();
+  const ret=cs.instance.returnPos||{x:WORLD_DOOR_X+2,y:WORLD_DOOR_Y};
+  cs.instance.active=false; instanceEnemies=[];
+  inCave=false; player.worldX=ret.x; player.worldY=ret.y; player.z=0; player.vz=0;
+  recruitedCompanions().forEach((d,i)=>{ const c=compState(d.id); if(c.task==='seguir'){ c.x=ret.x+1+i*0.6; c.y=ret.y+0.8; } });
+  showNotification(completed?'Sales del Santuario con el botín y la memoria del clan.':'Sales del Santuario. Podrás volver con tu grupo.');
+  updateObjective(); saveGame('auto');
+}
+function instanceObjectiveText(){
+  const alive=instanceEnemies.filter(e=>e.hp>0);
+  if(!alive.length) return 'Santuario limpio: sal por la luz del este.';
+  const boss=alive.find(e=>e.boss);
+  return `Guardianes vivos: ${alive.length}${boss?` · Oso Ancestral ${Math.ceil(boss.hp)}/${boss.maxHp} PS`:''}. Tanque delante, cazadora lejos, chamán curando.`;
+}
+// --- IA compañeros ---
+function worldToScreen(wx,wy){
+  const pt=inCave?{cota:0}:getProceduralTile(Math.floor(player.worldX),Math.floor(player.worldY));
+  const camX=(player.worldX-player.worldY)*(TILE_W/2);
+  const camY=(player.worldX+player.worldY)*(TILE_H/2)-((pt&&pt.cota)||0)*STEP_Y;
+  const t=inCave?{cota:0}:getProceduralTile(Math.floor(wx),Math.floor(wy));
+  return {x:(wx-wy)*(TILE_W/2)-camX+width/2, y:(wx+wy)*(TILE_H/2)-((t&&t.cota)||0)*STEP_Y-camY+(height/2-50)};
+}
+function companionWalkable(fromX,fromY,toX,toY){
+  if(inCave) return toX>=0.4&&toX<=9.6&&toY>=0.4&&toY<=9.6;
+  const from=getProceduralTile(Math.floor(fromX),Math.floor(fromY));
+  const to=getProceduralTile(Math.floor(toX),Math.floor(toY));
+  if(!to||to.blocked||to.isWater) return false;
+  if(from && Math.abs((to.cota||0)-(from.cota||0))>=2) return false;
+  if(to.cota>=7) return false;
+  return true;
+}
+function moveCompanionToward(c,d,tx,ty,dt,stopDist){
+  const dx=tx-c.x, dy=ty-c.y, dist=Math.hypot(dx,dy);
+  c.moving=false;
+  if(dist<=(stopDist||0.4)) return dist;
+  const step=d.speed*(dt*60)*(dist>7?1.45:1);
+  const base=Math.atan2(dy,dx);
+  for(const off of [0,0.55,-0.55,1.1,-1.1,1.7,-1.7,2.4,-2.4]){
+    const a=base+off, nx=c.x+Math.cos(a)*Math.min(step,dist), ny=c.y+Math.sin(a)*Math.min(step,dist);
+    if(companionWalkable(c.x,c.y,nx,ny)){ c.x=nx; c.y=ny; c.angle=a; c.moving=true; return Math.hypot(tx-c.x,ty-c.y); }
+  }
+  c.stuck=(c.stuck||0)+dt;
+  if(c.stuck>2.5 && !inCave){ // rescate anti-atasco: reaparece en tierra firme junto al jugador
+    const safe=findNearestDryLand(player.worldX+1.5,player.worldY+1,8,null);
+    c.x=safe.x; c.y=safe.y; c.stuck=0;
+  }
+  return dist;
+}
+function nearestFaunaForCompanion(c,maxDist,hostileOnly){
+  if(inCave||typeof FAUNA==='undefined') return null;
+  let best=null,bd=maxDist;
+  FAUNA.forEach(an=>{ if(an.state==='dead') return;
+    const hostile=['predator','territorial','defensive'].includes(an.species.temperament)||an.state==='charging';
+    if(hostileOnly&&!hostile) return;
+    const dd=Math.hypot(an.worldX-c.x,an.worldY-c.y);
+    if(dd<bd){bd=dd;best=an;}
+  });
+  return best;
+}
+function damageFaunaByCompanion(d,an){
+  an.hp=Math.max(0,an.hp-d.dmg); an.hitFlashTimer=0.3;
+  const s=worldToScreen(an.worldX,an.worldY);
+  addFloatingText(`${d.name} -${d.dmg}`,s.x,s.y-42,160,220,255);
+  if(an.hp<=0){ an.state='dead'; an.deadTimer=0; gainCompanionXp(d.id,12);
+    showNotification(`${d.name} abatió un ${an.species.name}. Faénalo con Usar/click derecho.`); }
+  else if(['predator','territorial','defensive'].includes(an.species.temperament)){ an.state='charging'; an.chargeTimer=3; }
+  else { an.state='fleeing'; an.fleeTimer=4; }
+}
+function gainCompanionXp(id,n){
+  const c=compState(id), d=compDef(id); c.xp=(c.xp||0)+n;
+  const need=c.level*60;
+  if(c.xp>=need){ c.xp-=need; c.level++; c.hp=Math.min(d.maxHp+(c.level-1)*18,c.hp+40);
+    showNotification(`${d.name} sube a nivel ${c.level}. El clan crece.`); renderPartyHud(); }
+}
+function companionMaxHp(d,c){ return d.maxHp+((c.level||1)-1)*18; }
+function updateCompanions(dt,time){
+  const _now=performance.now();
+  dt=sliceLastTime?Math.min(0.1,Math.max(0.001,(_now-sliceLastTime)/1000)):dt;
+  sliceLastTime=_now;
+  ensureClanSlice();
+  const cs=STATE.clanSlice, v=cs.village;
+  COMPANION_DEFS.forEach((d,idx)=>{
+    const c=compState(d.id);
+    if(c.x===null||c.x===undefined){ const h=d.home(); c.x=h.x; c.y=h.y; }
+    if(!c.recruited) return;
+    c.cd=Math.max(0,(c.cd||0)-dt); c.healCd=Math.max(0,(c.healCd||0)-dt); c.gatherCd=Math.max(0,(c.gatherCd||0)-dt);
+    if(c.downed){
+      c.downTimer=(c.downTimer||0)-dt;
+      const healer=compState('numa');
+      if(d.id!=='numa'&&healer.recruited&&!healer.downed&&Math.hypot(healer.x-c.x,healer.y-c.y)<3&&c.downTimer<18){
+        c.downed=false; c.hp=companionMaxHp(d,c)*0.4; showNotification(`Numa revive a ${d.name}.`);
+      } else if(c.downTimer<=0){ c.downed=false; c.hp=companionMaxHp(d,c)*0.35; showNotification(`${d.name} se recupera y vuelve al grupo.`); }
+      renderPartyHudThrottled(); return;
+    }
+    // Tareas de aldea: se quedan, producen y defienden
+    if(c.task!=='seguir' && isInstanceActive()) return; // asignado a la aldea: no entra a la instancia
+    if(c.task!=='seguir' && v.founded && !isInstanceActive()){
+      const spots={cazar:[3.4,-2.6],recolectar:[-3.6,0.6],guardar:[0,3.2],descansar:[-1.4,1.2]};
+      const sp=spots[c.task]||[0,0];
+      if(!inCave) moveCompanionToward(c,d,v.x+sp[0],v.y+sp[1],dt,0.5);
+      c.workTimer=(c.workTimer||0)+dt;
+      const period=c.task==='descansar'?8:20;
+      if(c.workTimer>=period){ c.workTimer=0;
+        if(c.task==='cazar') gainResource('comida',1,true);
+        else if(c.task==='recolectar'){ gainResource(Math.random()<0.55?'madera':'piedra',1,true); if(d.id==='ika') gainResource('piel',1,true); }
+        else if(c.task==='descansar') c.hp=Math.min(companionMaxHp(d,c),c.hp+18);
+        gainCompanionXp(d.id,3);
+      }
+      if(c.task==='guardar'){ const an=nearestFaunaForCompanion(c,7,true);
+        if(an){ moveCompanionToward(c,d,an.worldX,an.worldY,dt,d.range*0.8);
+          if(Math.hypot(an.worldX-c.x,an.worldY-c.y)<=d.range&&c.cd<=0){ c.cd=1.1; damageFaunaByCompanion(d,an); } } }
+      return;
+    }
+    if(c.order==='esperar' && !isInstanceActive()){ c.moving=false; return; }
+    // Objetivos de combate
+    let target=null,targetKind=null;
+    if(isInstanceActive()){
+      const alive=instanceEnemies.filter(e=>e.hp>0);
+      alive.sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
+      if(alive.length){ target=alive[0]; targetKind='instance'; }
+    } else if(!inCave){
+      const hostile=nearestFaunaForCompanion(c,9,true);
+      const nearPlayer=hostile&&Math.hypot(hostile.worldX-player.worldX,hostile.worldY-player.worldY)<8;
+      if(c.order==='atacar') target=nearestFaunaForCompanion(c,13,false);
+      else if(nearPlayer&&(d.role.includes('Tanque')||d.role.includes('daño')||hostile.state==='charging')) target=hostile;
+      if(target) targetKind='fauna';
+    }
+    // Chamán: curar antes que pegar
+    if(d.id==='numa'&&c.healCd<=0){
+      const allies=recruitedCompanions().map(dd=>({d:dd,c:compState(dd.id)})).filter(a=>!a.c.downed);
+      const hurt=allies.sort((a,b)=>(a.c.hp/companionMaxHp(a.d,a.c))-(b.c.hp/companionMaxHp(b.d,b.c)))[0];
+      const playerPct=(STATE.currentHp||STATE.maxHp||100)/(STATE.maxHp||100);
+      if(playerPct<0.72 && Math.hypot(player.worldX-c.x,player.worldY-c.y)<7){
+        STATE.currentHp=Math.min(STATE.maxHp,STATE.currentHp+22); c.healCd=6; updateHealthHUD();
+        addFloatingText('Numa +22 PS',width/2,height/2-120,140,255,170); showNotification('Numa te cura. '+companionPhrase(d));
+      } else if(hurt&&hurt.c.hp/companionMaxHp(hurt.d,hurt.c)<0.65){
+        hurt.c.hp=Math.min(companionMaxHp(hurt.d,hurt.c),hurt.c.hp+26); c.healCd=6;
+        showNotification(`Numa cura a ${hurt.d.name}.`); renderPartyHud();
+      }
+    }
+    if(target){
+      const tx=targetKind==='fauna'?target.worldX:target.x, ty=targetKind==='fauna'?target.worldY:target.y;
+      const dist=Math.hypot(tx-c.x,ty-c.y);
+      const want=d.range>3?d.range*0.82:d.range*0.75;
+      if(dist>want) moveCompanionToward(c,d,tx,ty,dt,want);
+      else if(d.range>3&&dist<2.2){ // cazadora/chamán mantienen distancia
+        moveCompanionToward(c,d,c.x+(c.x-tx),c.y+(c.y-ty),dt,0.2);
+      }
+      if(dist<=d.range&&c.cd<=0){
+        c.cd=d.id==='sela'?1.25:1.0; c.attacking=0.25;
+        if(targetKind==='fauna') damageFaunaByCompanion(d,target);
+        else damageInstanceEnemy(d,target);
+      }
+      return;
+    }
+    // Recolectar
+    if(c.order==='recolectar'&&!inCave){
+      let best=null,bd=16;
+      WORLD_ITEMS.forEach(it=>{ if(it.inCave||!resourceOfItem(it.name)) return;
+        const dd=Math.hypot(it.worldX-c.x,it.worldY-c.y); if(dd<bd){bd=dd;best=it;} });
+      if(best){
+        const dist=moveCompanionToward(c,d,best.worldX,best.worldY,dt,0.7);
+        if(dist<0.9&&c.gatherCd<=0){ c.gatherCd=d.id==='ika'?2.2:3.6;
+          const r=resourceOfItem(best.name); gainResource(r,Math.min(3,best.count||1),true);
+          WORLD_ITEMS.splice(WORLD_ITEMS.indexOf(best),1); gainCompanionXp(d.id,4);
+          showNotification(`${d.name} recolectó ${r} para la aldea. ${companionPhrase(d)}`); }
+        return;
+      }
+      if(c.gatherCd<=0){ c.gatherCd=d.id==='ika'?5:8; gainResource(Math.random()<0.6?'madera':'piedra',1,true); gainCompanionXp(d.id,3); }
+    }
+    // Seguir en formación
+    const offsets=[[1.3,0.9],[-1.3,0.9],[1.6,-0.7],[-1.6,-0.7]];
+    const off=offsets[idx%offsets.length];
+    const distP=Math.hypot(player.worldX-c.x,player.worldY-c.y);
+    if(distP>18&&!inCave){ const safe=findNearestDryLand(player.worldX+off[0],player.worldY+off[1],8,null); c.x=safe.x; c.y=safe.y; }
+    else moveCompanionToward(c,d,player.worldX+off[0],player.worldY+off[1],dt,0.55);
+    // Regeneración junto a hoguera de aldea/cueva
+    const nearFire=(inCave&&Math.hypot(c.x-6,c.y-5)<3)||(v.founded&&!inCave&&Math.hypot(c.x-v.x,c.y-v.y)<4);
+    if(nearFire) c.hp=Math.min(companionMaxHp(d,c),c.hp+dt*2.2);
+  });
+  // Enemigos de instancia
+  if(isInstanceActive()){
+    instanceEnemies.forEach(e=>{
+      if(e.hp<=0) return;
+      e.cd=Math.max(0,(e.cd||0)-dt); e.moving=false;
+      const allies=[{name:STATE.name||'tú',x:player.worldX,y:player.worldY,isPlayer:true},
+        ...recruitedCompanions().filter(d=>compState(d.id).task==='seguir'&&!compState(d.id).downed)
+          .map(d=>({name:d.name,x:compState(d.id).x,y:compState(d.id).y,d,c:compState(d.id)}))];
+      // El tanque provoca: los enemigos lo prefieren si está cerca
+      let target=allies.sort((a,b)=>Math.hypot(a.x-e.x,a.y-e.y)-Math.hypot(b.x-e.x,b.y-e.y))[0];
+      const tank=allies.find(a=>a.d&&a.d.id==='brak');
+      if(tank&&Math.hypot(tank.x-e.x,tank.y-e.y)<4.5) target=tank;
+      const dist=Math.hypot(target.x-e.x,target.y-e.y);
+      if(dist>1.25){ const a=Math.atan2(target.y-e.y,target.x-e.x);
+        e.x=Math.max(0.6,Math.min(9.5,e.x+Math.cos(a)*e.speed*dt*60));
+        e.y=Math.max(0.6,Math.min(9.5,e.y+Math.sin(a)*e.speed*dt*60));
+        e.angle=a; e.moving=true; }
+      else if(e.cd<=0){ e.cd=e.boss?1.5:1.15;
+        if(target.isPlayer) applyDamageToPlayer(e.dmg,e.name,e.x,e.y);
+        else { target.c.hp-=e.dmg; const s=worldToScreen(target.x,target.y);
+          addFloatingText(`${target.name} -${e.dmg}`,s.x,s.y-70,255,120,90);
+          if(target.c.hp<=0){ target.c.hp=0; target.c.downed=true; target.c.downTimer=25;
+            showNotification(`¡${target.name} ha caído! Numa o tú podéis revivirle acercándoos y pulsando Usar.`); }
+          renderPartyHud(); }
+      }
+    });
+    if(instanceEnemies.length&&instanceEnemies.every(e=>e.hp<=0)&&!cs.instance.rewardClaimed){
+      cs.instance.rewardClaimed=true; cs.instance.clears=(cs.instance.clears||0)+1;
+      STATE.knowledgePoints=(STATE.knowledgePoints||0)+2;
+      gainResource('piedra',6,true); gainResource('piel',3,true);
+      addItemToBackpack({id:'trofeo_santuario_'+Date.now(),slotType:'amuleto',name:'Colmillo del Santuario',armor:1,desc:'Trofeo del Oso Ancestral. Tu casa merece verlo.'});
+      recruitedCompanions().forEach(d=>gainCompanionXp(d.id,40));
+      showNotification('¡Santuario limpio! +2 conocimiento, recursos y Colmillo del Santuario. Sal por la luz del este.');
+      updateObjective(); saveGame('auto');
+    }
+  }
+  sliceUiTimer+=dt;
+  if(sliceUiTimer>0.6){ sliceUiTimer=0; renderPartyHud(); }
+}
+function damageInstanceEnemy(d,e){
+  e.hp=Math.max(0,e.hp-d.dmg);
+  const s=worldToScreen(e.x,e.y);
+  addFloatingText(`${d.name} -${d.dmg}`,s.x,s.y-58,160,220,255);
+  if(e.hp<=0){ gainCompanionXp(d.id,e.boss?50:18); showNotification(`${d.name} derribó a ${e.name}.`); }
+  updateObjective();
+}
+function renderPartyHudThrottled(){ renderPartyHud(); }
+function renderPartyHud(){
+  const el=document.getElementById('party-hud'); if(!el) return;
+  const rec=recruitedCompanions();
+  el.innerHTML=rec.map(d=>{ const c=compState(d.id), max=companionMaxHp(d,c);
+    const pct=Math.max(0,Math.min(100,c.hp/max*100));
+    return `<div class="party-chip${c.downed?' downed':''}"><b>${d.name}</b> Nv.${c.level} · ${d.role}${c.downed?' · CAÍDO':''}<div class="party-bar"><i style="width:${pct}%"></i></div>${Math.ceil(c.hp)}/${max} PS · ${c.task!=='seguir'?('aldea: '+c.task):c.order}</div>`;
+  }).join('');
+}
+// --- Dibujo en el mundo ---
+function drawCompanion(d,c,camX,camY,cx,cy,time){
+  const inVillageTask=c.task!=='seguir'&&ensureClanSlice().village.founded;
+  if(inCave&&!isInstanceActive()&&c.recruited&&inVillageTask) return;
+  if(!inCave&&c.recruited&&inVillageTask&&Math.hypot(c.x-player.worldX,c.y-player.worldY)>22) return;
+  const t=inCave?{cota:0}:getProceduralTile(Math.floor(c.x),Math.floor(c.y));
+  const sx=(c.x-c.y)*(TILE_W/2)-camX+cx;
+  const sy=(c.x+c.y)*(TILE_H/2)-((t&&t.cota)||0)*STEP_Y-camY+cy;
+  if(sx<-100||sx>width+100||sy<-160||sy>height+80) return;
+  ctx.save(); ctx.textAlign='center';
+  if(c.downed) ctx.globalAlpha=0.75;
+  drawHumanoid(ctx,sx,sy,0,d.skin,d.cloth,!!c.moving,c.angle||0,time+(d.id.length*700),false,
+    {isAttacking:(c.attacking||0)>0,progress:0.5,hurtFlash:false},
+    {sprite:true,height:c.downed?58:80,pose:c.downed?'jugador-recolecta':(c.order==='recolectar'&&!c.moving?'jugador-recolecta':'jugador-idle'),filter:d.filter});
+  if((c.attacking||0)>0) c.attacking-=1/60;
+  ctx.font='bold 11px sans-serif';
+  const label=c.recruited?`${d.name} · ${d.role}`:`${d.name} · ${d.clase}`;
+  const w=ctx.measureText(label).width+16;
+  ctx.fillStyle='rgba(18,13,9,.88)'; ctx.strokeStyle=c.recruited?'#e8b477':'#8a6a45';
+  ctx.beginPath(); ctx.roundRect(sx-w/2,sy-104,w,20,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#f3e3cb'; ctx.fillText(label,sx,sy-90);
+  if(c.recruited){ const max=companionMaxHp(d,c);
+    ctx.fillStyle='#2b1d12'; ctx.fillRect(sx-26,sy-82,52,6);
+    ctx.fillStyle=c.downed?'#b84226':'#d98a3d'; ctx.fillRect(sx-26,sy-82,52*Math.max(0,c.hp/max),6); }
+  else if(d.canRecruit()){
+    ctx.fillStyle='#ffe1a8'; ctx.font='bold 12px sans-serif';
+    ctx.fillText('¡Quiere unirse! Usar',sx,sy-112+Math.sin(time*0.006)*3);
+  }
+  ctx.restore();
+}
+function drawBuilding(key,lvl,sx,sy,time){
+  ctx.save(); ctx.textAlign='center';
+  ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(sx,sy+8,52+lvl*8,15,0,0,Math.PI*2); ctx.fill();
+  if(key==='hoguera') drawAnimeSprite(ctx,'hoguera',sx,sy+10,58+lvl*10+Math.sin(time*.02)*2,false,null);
+  else if(key==='tienda'||key==='casa'){
+    drawAnimeSprite(ctx,'tienda',sx,sy+12,(key==='casa'?128:96)+lvl*14,false,key==='casa'?'brightness(1.08) saturate(1.1)':null);
+    if(key==='casa'){ ctx.fillStyle='#b84226'; ctx.beginPath(); ctx.moveTo(sx+34,sy-96-lvl*8); ctx.lineTo(sx+58,sy-86-lvl*8); ctx.lineTo(sx+34,sy-76-lvl*8); ctx.fill();
+      ctx.strokeStyle='#3a2a1c'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(sx+34,sy-98-lvl*8); ctx.lineTo(sx+34,sy-40); ctx.stroke(); }
+  } else if(key==='taller'){
+    ctx.fillStyle='#5a4630'; ctx.fillRect(sx-38,sy-26,76,28);
+    ctx.fillStyle='#7a5a41'; ctx.beginPath(); ctx.moveTo(sx-46,sy-26); ctx.lineTo(sx,sy-62-lvl*6); ctx.lineTo(sx+46,sy-26); ctx.fill();
+    ctx.fillStyle='#cfd6d8'; ctx.beginPath(); ctx.moveTo(sx-8,sy-44); ctx.lineTo(sx+10,sy-44); ctx.lineTo(sx+2,sy-26); ctx.fill();
+  } else if(key==='almacen'){
+    ctx.fillStyle='#6b543a'; ctx.fillRect(sx-42,sy-52-lvl*8,84,54+lvl*8);
+    ctx.fillStyle='#3d2f1f'; ctx.beginPath(); ctx.moveTo(sx-50,sy-50-lvl*8); ctx.lineTo(sx,sy-82-lvl*10); ctx.lineTo(sx+50,sy-50-lvl*8); ctx.fill();
+    ctx.fillStyle='#241a12'; ctx.fillRect(sx-13,sy-34,26,36);
+  } else if(key==='empalizada'){
+    ctx.strokeStyle='#4a3520'; ctx.lineWidth=7; ctx.lineCap='round';
+    for(let i=-4;i<=4;i++){ ctx.beginPath(); ctx.moveTo(sx+i*20,sy+8); ctx.lineTo(sx+i*20,sy-44-lvl*10-Math.abs(i)*2); ctx.stroke(); }
+    ctx.lineWidth=4; ctx.beginPath(); ctx.moveTo(sx-88,sy-24); ctx.lineTo(sx+88,sy-24); ctx.stroke();
+  }
+  ctx.font='bold 11px sans-serif'; ctx.fillStyle='#f3e3cb';
+  ctx.fillText(`${BUILDINGS[key].name} Nv.${lvl}`,sx,sy-(key==='casa'?132:92)-lvl*8);
+  ctx.restore();
+}
+function addClanDrawables(entities,camX,camY,cx,cy,time){
+  ensureClanSlice(); const cs=STATE.clanSlice, v=cs.village;
+  if(!inCave&&v.founded&&v.biome===STATE.biome){
+    Object.entries(BUILDINGS).forEach(([key,b])=>{
+      const lvl=v.buildings[key]||0; if(lvl<1) return;
+      const wx=v.x+b.off[0], wy=v.y+b.off[1];
+      if(Math.hypot(wx-player.worldX,wy-player.worldY)>24) return;
+      const t=getProceduralTile(Math.floor(wx),Math.floor(wy));
+      const sx=(wx-wy)*(TILE_W/2)-camX+cx, sy=(wx+wy)*(TILE_H/2)-((t&&t.cota)||0)*STEP_Y-camY+cy;
+      entities.push({depth:wx+wy+0.18,draw:()=>drawBuilding(key,lvl,sx,sy,time)});
+    });
+    // Piedra del Santuario junto a la aldea
+    const ep=instanceEntrancePos();
+    if(Math.hypot(ep.x-player.worldX,ep.y-player.worldY)<24){
+      const t=getProceduralTile(Math.floor(ep.x),Math.floor(ep.y));
+      const sx=(ep.x-ep.y)*(TILE_W/2)-camX+cx, sy=(ep.x+ep.y)*(TILE_H/2)-((t&&t.cota)||0)*STEP_Y-camY+cy;
+      entities.push({depth:ep.x+ep.y+0.16,draw:()=>{
+        ctx.save(); ctx.textAlign='center';
+        drawAnimeSprite(ctx,'entrada-cueva',sx,sy+12,132,false,'brightness(.82) hue-rotate(18deg)');
+        ctx.font='bold 11px sans-serif'; ctx.fillStyle='#a8e6e0';
+        ctx.fillText('SANTUARIO HUNDIDO · instancia',sx,sy-124+Math.sin(time*.005)*2); ctx.restore();
+      }});
+    }
+  }
+  if(!inCave&&!v.founded){
+    const ep=instanceEntrancePos();
+    if(Math.hypot(ep.x-player.worldX,ep.y-player.worldY)<20){
+      const t=getProceduralTile(Math.floor(ep.x),Math.floor(ep.y));
+      const sx=(ep.x-ep.y)*(TILE_W/2)-camX+cx, sy=(ep.x+ep.y)*(TILE_H/2)-((t&&t.cota)||0)*STEP_Y-camY+cy;
+      entities.push({depth:ep.x+ep.y+0.16,draw:()=>{
+        ctx.save(); ctx.textAlign='center';
+        drawAnimeSprite(ctx,'entrada-cueva',sx,sy+12,132,false,'brightness(.82) hue-rotate(18deg)');
+        ctx.font='bold 11px sans-serif'; ctx.fillStyle='#a8e6e0'; ctx.fillText('SANTUARIO HUNDIDO',sx,sy-124); ctx.restore();
+      }});
+    }
+  }
+  COMPANION_DEFS.forEach(d=>{
+    const c=compState(d.id);
+    if(c.x===null||c.x===undefined){ const h=d.home(); c.x=h.x; c.y=h.y; }
+    const home=d.home();
+    const visible=c.recruited ? true : (home.cave===inCave && !isInstanceActive());
+    if(!visible) return;
+    if(!c.recruited&&!inCave&&Math.hypot(c.x-player.worldX,c.y-player.worldY)>20) return;
+    entities.push({depth:c.x+c.y+0.32,draw:()=>drawCompanion(d,c,camX,camY,cx,cy,time)});
+  });
+  if(isInstanceActive()){
+    instanceEnemies.forEach(e=>{
+      if(e.hp<=0) return;
+      const sx=(e.x-e.y)*(TILE_W/2)-camX+cx, sy=(e.x+e.y)*(TILE_H/2)-camY+cy;
+      entities.push({depth:e.x+e.y+0.31,draw:()=>{
+        ctx.save(); ctx.textAlign='center';
+        const sprite=e.boss?'oso':'lobo';
+        if(!drawAnimeSprite(ctx,sprite,sx,sy+8,e.boss?128:82,Math.cos(e.angle||0)<0,'brightness(.72) hue-rotate(24deg) saturate(1.3)')){
+          ctx.fillStyle='#33241c'; ctx.beginPath(); ctx.ellipse(sx,sy-24,e.boss?42:28,e.boss?34:22,0,0,Math.PI*2); ctx.fill();
+        }
+        ctx.font='bold 11px sans-serif'; ctx.fillStyle=e.boss?'#ffb09a':'#f3e3cb';
+        ctx.fillText(`${e.name} ${Math.ceil(e.hp)}/${e.maxHp}`,sx,sy-(e.boss?118:84));
+        ctx.fillStyle='#2b1d12'; ctx.fillRect(sx-34,sy-(e.boss?112:78),68,7);
+        ctx.fillStyle='#b84226'; ctx.fillRect(sx-34,sy-(e.boss?112:78),68*Math.max(0,e.hp/e.maxHp),7);
+        ctx.restore();
+      }});
+    });
+    // Luz de salida
+    const sx=(9.3-5)*(TILE_W/2)-camX+cx, sy=(9.3+5)*(TILE_H/2)-camY+cy;
+    entities.push({depth:20,draw:()=>{
+      ctx.save(); ctx.textAlign='center';
+      const done=instanceEnemies.every(e=>e.hp<=0);
+      ctx.fillStyle=done?'rgba(168,230,224,.5)':'rgba(120,120,120,.25)';
+      ctx.beginPath(); ctx.ellipse(sx,sy,30,15,0,0,Math.PI*2); ctx.fill();
+      ctx.font='bold 11px sans-serif'; ctx.fillStyle='#dff6f2';
+      ctx.fillText(done?'SALIR · Usar':'SALIDA (limpia el santuario)',sx,sy-24); ctx.restore();
+    }});
+  }
+}
+// --- Panel Grupo/Aldea/Casa/Santuario ---
+function toggleSlicePanel(force,tab){
+  ensureClanSlice();
+  if(tab) sliceTab=tab;
+  const el=document.getElementById('slice-panel'); if(!el) return;
+  const open=typeof force==='boolean'?force:!el.classList.contains('active');
+  el.classList.toggle('active',open);
+  if(open) renderSlicePanel();
+}
+function setSliceTab(tab){ sliceTab=tab; renderSlicePanel(); }
+function resourceLineHtml(){
+  const r=resourceCounts();
+  return `<div class="res-line"><span>Madera ${r.madera}</span><span>Piedra/sílex ${r.piedra}</span><span>Piel ${r.piel}</span><span>Comida ${r.comida}</span></div>`;
+}
+function renderSlicePanel(){
+  ensureClanSlice();
+  const body=document.getElementById('slice-body'); if(!body) return;
+  document.querySelectorAll('[data-slice-tab]').forEach(b=>b.classList.toggle('active',b.dataset.sliceTab===sliceTab));
+  const cs=STATE.clanSlice, v=cs.village;
+  if(sliceTab==='grupo'){
+    body.innerHTML=`<h3>Tu grupo (${recruitedCompanions().length}/4)</h3>
+      <p class="slice-note">Tutorial: recluta, da órdenes y entra al Santuario. Tanque delante, cazadora a distancia, chamán cura, pícara recolecta. Si caen, revívelos con Usar.</p>
+      <div class="slice-grid">${COMPANION_DEFS.map(d=>{ const c=compState(d.id), max=companionMaxHp(d,c);
+        return `<div class="slice-item"><h4>${d.name} · ${d.clase}</h4>
+        <p><b>${d.role}</b> · Nv.${c.level} · ${Math.ceil(c.hp)}/${max} PS${c.downed?' · CAÍDO':''}</p>
+        <p>${d.personality}</p>
+        ${c.recruited?`<div class="slice-row">
+          ${['seguir','esperar','atacar','recolectar'].map(o=>`<button type="button" class="${c.order===o&&c.task==='seguir'?'primary':''}" onclick="setCompanionOrder('${d.id}','${o}')">${o}</button>`).join('')}
+          </div><div class="slice-row">
+          ${['cazar','recolectar','guardar','descansar'].map(t=>`<button type="button" class="${c.task===t?'primary':''}" ${v.founded?'':'disabled'} onclick="setCompanionTask('${d.id}','${t}')">Aldea: ${t}</button>`).join('')}
+          </div>`
+        :`<p class="slice-note">${d.conditionText}</p>
+          <div class="slice-row"><button type="button" class="primary" ${d.canRecruit()?'':'disabled'} onclick="recruitCompanion('${d.id}')">${d.canRecruit()?'Reclutar a '+d.name:'Aún no puede unirse'}</button></div>`}
+        </div>`; }).join('')}</div>`;
+  } else if(sliceTab==='aldea'){
+    body.innerHTML=`<h3>${v.founded?`Aldea nivel ${villageLevel()}`:'Fundar tu aldea'}</h3>
+      ${resourceLineHtml()}
+      ${v.founded?`<p>Tu clan ya tiene hogar. Asigna compañeros a cazar, recolectar, guardar o descansar desde Grupo; producen recursos con el tiempo.</p>
+        <div class="slice-row"><button type="button" onclick="depositResources()">Depositar recursos de la mochila</button>
+        <button type="button" onclick="goToVillage()">Ir a la aldea</button></div>
+        <div class="slice-grid">${Object.entries(BUILDINGS).map(([key,b])=>{ const lvl=v.buildings[key]||0;
+          const cost=lvl<3?b.costs[lvl+1]:null;
+          return `<div class="slice-item"><h4>${b.name} · Nv.${lvl}/3</h4><p>${b.desc}</p>
+          ${lvl<3?`<p>Mejora: ${costText(cost)}</p><div class="slice-row"><button type="button" class="${canAfford(cost)?'primary':''}" ${canAfford(cost)?'':'disabled'} onclick="buildBuilding('${key}')">${lvl===0?'Construir':'Mejorar'} a Nv.${lvl+1}</button></div>`
+          :'<p>Al máximo.</p>'}</div>`; }).join('')}</div>`
+      :`<p>Sal de la cueva, busca un llano seco cerca del agua y funda el campamento donde estás. Coste: ${costText({madera:6,piedra:4})}.</p>
+        <div class="slice-row"><button type="button" class="primary" onclick="foundVillage()">Fundar campamento aquí</button></div>
+        <p class="slice-note">Evolución: hoguera → tienda y almacén → taller y empalizada → tu casa. Como una aldea que crece contigo.</p>`}`;
+  } else if(sliceTab==='casa'){
+    const casaLvl=v.buildings.casa||0, h=cs.house;
+    if(casaLvl<1){
+      body.innerHTML=`<h3>Tu casa</h3><p>Aún no tienes parcela. Funda la aldea y construye <b>Tu casa</b> (${costText(BUILDINGS.casa.costs[1])}).</p>
+      <div class="slice-row"><button type="button" class="primary" onclick="setSliceTab('aldea')">Ir a construir</button></div>`;
+    } else {
+      const cells=Array.from({length:24},(_,i)=>{
+        const it=h.items.find(x=>x.cell===i);
+        const f=it?FURNITURE.find(x=>x.id===it.type):null;
+        return `<div class="house-cell${it?' filled':''}${houseSelectedCell===i?' selected':''}" role="button" tabindex="0" aria-label="Casilla ${i+1}${f?' '+f.name:''}" onclick="houseCellClick(${i})">${f?f.icon+'<br>'+f.name:''}</div>`;
+      }).join('');
+      body.innerHTML=`<h3>Tu casa · Nv.${casaLvl}</h3>
+        <p>Interior propio: elige un mueble y toca una casilla para colocarlo. Toca un mueble y luego otra casilla para moverlo. Se guarda solo.</p>
+        <div class="slice-row">${FURNITURE.map(f=>`<button type="button" class="${houseSelectedFurniture===f.id?'primary':''}" onclick="houseSelectedFurniture='${f.id}';houseSelectedCell=-1;renderSlicePanel()">${f.icon} ${f.name}</button>`).join('')}</div>
+        <div id="house-room" style="--house-wall:${h.wall}">${cells}</div>
+        <div class="slice-row">
+          <button type="button" onclick="removeHouseItem()">Quitar mueble elegido</button>
+          <button type="button" onclick="goToVillage()">Salir a la aldea</button>
+        </div>
+        <h3>Personalización</h3>
+        <div class="slice-row">
+          ${[['#5a4030','Ocre tierra'],['#7a3b26','Hematita'],['#33565a','Turquesa mineral'],['#4a4a3a','Musgo']].map(([c,n])=>`<button type="button" class="${h.wall===c?'primary':''}" onclick="setHouseStyle('wall','${c}')">${n}</button>`).join('')}
+        </div>
+        <div class="slice-row">
+          ${['☀','🦌','🔥','🌙','🐾'].map(s=>`<button type="button" class="${h.banner===s?'primary':''}" onclick="setHouseStyle('banner','${s}')">Estandarte ${s}</button>`).join('')}
+          ${['Pieles de ciervo','Pieles de oso','Tejido de junco'].map(s=>`<button type="button" class="${h.skins===s?'primary':''}" onclick="setHouseStyle('skins','${s}')">${s}</button>`).join('')}
+        </div>
+        <p class="slice-note">Estandarte ${h.banner} · ${h.skins} · trofeos colocados: ${h.items.filter(i=>i.type==='trofeo').length}</p>`;
+    }
+  } else {
+    const ep=instanceEntrancePos();
+    body.innerHTML=`<h3>Santuario Hundido · instancia en solitario</h3>
+      <p>Mazmorra para ti y tus compañeros IA: dos lobos de sombra, un guardián de piedra y el Oso Ancestral. Sin online, sin esperas.</p>
+      <p>Grupo listo: <b>${recruitedCompanions().map(d=>d.name+' ('+d.role+')').join(', ')||'nadie todavía'}</b></p>
+      <p>Veces limpio: <b>${cs.instance.clears||0}</b> · Recompensa: conocimiento, recursos y Colmillo del Santuario para tu casa.</p>
+      ${isInstanceActive()?`<p><b>${instanceObjectiveText()}</b></p>
+        <div class="slice-row"><button type="button" onclick="toggleSlicePanel(false)">Seguir luchando</button>
+        <button type="button" onclick="exitInstance(false)">Abandonar instancia</button></div>`
+      :`<div class="slice-row"><button type="button" class="primary" ${recruitedCompanions().length?'':'disabled'} onclick="enterInstance()">Entrar con mi grupo</button>
+        <button type="button" onclick="goToInstanceEntrance()">Ir a la piedra del Santuario</button></div>
+        <p class="slice-note">${recruitedCompanions().length?'La entrada también está en el mundo, junto a tu aldea o cerca de la cueva: acércate y pulsa Usar.':'Recluta primero a Brak completando la misión del Gran Ancestro.'}</p>`}`;
+  }
+}
+function goToVillage(){
+  const v=ensureClanSlice().village;
+  if(!v.founded){ showNotification('Aún no hay aldea.'); return; }
+  toggleSlicePanel(false); inCave=false; player.worldX=v.x+1.4; player.worldY=v.y+1.2;
+  for(let ex=Math.floor(v.x)-16;ex<v.x+16;ex++) for(let ey=Math.floor(v.y)-16;ey<v.y+16;ey++) STATE.explored.add(ex+','+ey);
+  showNotification('Tu aldea. Hoguera, clan y casa: todo en solitario, todo tuyo.');
+}
+function goToInstanceEntrance(){
+  const ep=instanceEntrancePos(); toggleSlicePanel(false);
+  inCave=false; player.worldX=ep.x+1.6; player.worldY=ep.y+1.4;
+  for(let ex=Math.floor(ep.x)-16;ex<ep.x+16;ex++) for(let ey=Math.floor(ep.y)-16;ey<ep.y+16;ey++) STATE.explored.add(ex+','+ey);
+  showNotification('Piedra del Santuario Hundido. Pulsa Usar para entrar con tu grupo.');
+}
+// --- Interacción contextual ---
+function clanInteract(){
+  ensureClanSlice();
+  if(inCave&&!isInstanceActive()&&Math.hypot(player.worldX-4.4,player.worldY-3.4)<2.8) return false; // el Ancestro manda const cs=STATE.clanSlice, v=cs.village;
+  // Revivir compañero caído
+  for(const d of recruitedCompanions()){ const c=compState(d.id);
+    if(c.downed&&Math.hypot(c.x-player.worldX,c.y-player.worldY)<2.6){
+      c.downed=false; c.hp=companionMaxHp(d,c)*0.45; renderPartyHud();
+      showNotification(`Revives a ${d.name}. ${companionPhrase(d)}`); saveGame('auto'); return true; } }
+  // Salir de instancia
+  if(isInstanceActive()){
+    if(Math.hypot(player.worldX-9.3,player.worldY-5)<2.2){
+      if(instanceEnemies.every(e=>e.hp<=0)) exitInstance(true);
+      else showNotification('La luz está sellada: limpia el Santuario o abandona desde Grupo → Santuario.');
+      return true;
+    }
+    return false;
+  }
+  // Reclutar cerca
+  for(const d of COMPANION_DEFS){ const c=compState(d.id); if(c.recruited) continue;
+    const home=d.home();
+    if(home.cave!==inCave) continue;
+    if(Math.hypot(c.x-player.worldX,c.y-player.worldY)<2.8){
+      if(d.canRecruit()) recruitCompanion(d.id);
+      else showNotification(`${d.name}: ${d.conditionText}`);
+      return true;
+    } }
+  if(!inCave){
+    const ep=instanceEntrancePos();
+    if(Math.hypot(ep.x-player.worldX,ep.y-player.worldY)<2.8){ enterInstance(); return true; }
+    if(v.founded&&v.biome===STATE.biome){
+      const casaOff=BUILDINGS.casa.off;
+      if((v.buildings.casa||0)>=1&&Math.hypot(v.x+casaOff[0]-player.worldX,v.y+casaOff[1]-player.worldY)<2.8){
+        toggleSlicePanel(true,'casa'); return true; }
+      if(Math.hypot(v.x-player.worldX,v.y-player.worldY)<4.2){ toggleSlicePanel(true,'aldea'); return true; }
+    }
+  }
+  return false;
+}
+// --- Objetivos tras la misión del Ancestro ---
+function sliceObjective(){
+  ensureClanSlice(); const cs=STATE.clanSlice, v=cs.village;
+  if(isInstanceActive()) return {title:'Santuario Hundido',text:instanceObjectiveText()};
+  if((STATE.questStage||0)<3) return null;
+  if(!compState('brak').recruited) return {title:'Recluta a Brak, tu tanque',text:'Está en la cueva junto a la hoguera. Acércate y pulsa Usar, o abre Grupo.'};
+  if(!v.founded) return {title:'Funda tu aldea',text:'Sal al exterior, busca un llano seco y abre Aldea para fundar el campamento (6 madera · 4 piedra).'};
+  if((v.buildings.casa||0)<1) return {title:'Construye tu casa',text:'En Aldea: tienda, almacén y tu casa. Numa e Ika se unirán al crecer el clan.'};
+  if((cs.instance.clears||0)<1) return {title:'Limpia el Santuario Hundido',text:'Instancia en solitario con tu grupo: piedra junto a la aldea, Usar para entrar.'};
+  return {title:'Vive y deja memoria',text:'Aldea, casa, grupo y huellas: explora, mejora edificios y repite el Santuario.'};
+}
+// --- Enlaces con el juego existente ---
+const _origUpdateObjective=updateObjective;
+updateObjective=function(){
+  _origUpdateObjective();
+  const o=sliceObjective(); if(!o) return;
+  const t=document.getElementById('objective-title'), x=document.getElementById('objective-text');
+  if(t) t.innerText=o.title; if(x) x.innerText=o.text;
+};
+const _origOnAncestorTalk=onAncestorTalk;
+onAncestorTalk=function(){
+  const before=STATE.questStage||0;
+  _origOnAncestorTalk();
+  if(before===2&&(STATE.questStage||0)===3&&!compState('brak').recruited)
+    setTimeout(()=>showNotification('Brak, el guerrero de la cueva, quiere caminar contigo. Háblale con Usar.'),600);
+};
+const _origTouchInteract=touchInteract;
+touchInteract=function(){
+  if(STATE.paused||STATE.invOpen||STATE.mapOpen) return;
+  if(clanInteract()) return;
+  _origTouchInteract();
+};
+const _origApplyDamage=applyDamageToPlayer;
+applyDamageToPlayer=function(rawDamage,attackerName,sourceX,sourceY){
+  const brak=compState('brak');
+  if(brak.recruited&&!brak.downed&&brak.task==='seguir'&&Math.hypot(brak.x-player.worldX,brak.y-player.worldY)<4&&rawDamage>2){
+    const redirected=Math.round(rawDamage*0.35);
+    brak.hp-=redirected;
+    if(brak.hp<=0){ brak.hp=0; brak.downed=true; brak.downTimer=25; showNotification('¡Brak cae protegiéndote!'); }
+    else showNotification(`Brak intercepta ${redirected} de daño.`);
+    renderPartyHud();
+    rawDamage-=redirected;
+  }
+  _origApplyDamage(rawDamage,attackerName,sourceX,sourceY);
+};
+const _origCheckMelee=checkMeleeImpactCustom;
+checkMeleeImpactCustom=function(facingAngle,damage,customRange,customArc,actionName){
+  if(isInstanceActive()){
+    let hit=false;
+    instanceEnemies.forEach(e=>{ if(e.hp<=0) return;
+      const dist=Math.hypot(e.x-player.worldX,e.y-player.worldY);
+      if(dist<=(customRange||1.6)+0.4){ e.hp=Math.max(0,e.hp-damage); hit=true;
+        const s=worldToScreen(e.x,e.y); addFloatingText(`-${damage}`,s.x,s.y-58,235,120,80);
+        if(e.hp<=0) showNotification(`Has derribado a ${e.name}.`); }
+    });
+    if(hit) updateObjective();
+    return;
+  }
+  _origCheckMelee(facingAngle,damage,customRange,customArc,actionName);
+};
+window.addEventListener('keydown',e=>{
+  if(!document.getElementById('screen-game').classList.contains('active')) return;
+  const k=e.key.toLowerCase();
+  if(k==='g') toggleSlicePanel(undefined,'grupo');
+  if(k==='b') toggleSlicePanel(undefined,'aldea');
+});
+ensureClanSlice(); renderPartyHud();
+if(window.__game8000) Object.assign(window.__game8000,{
+  recruitCompanion,foundVillage,buildBuilding,enterInstance,exitInstance,toggleSlicePanel,
+  setCompanionOrder,setCompanionTask,houseCellClick,resourceCounts,instanceEnemies:()=>instanceEnemies });
 </script>
 
 <script type="module">
