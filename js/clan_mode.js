@@ -1,4 +1,4 @@
-/* 8.000 A.C. — Modo Clan / construcción por edades · vista 2.5D isométrica tipo Caesar III/Faraón
+/* 8.000 A.C. — Modo Clan / construcción por horizontes culturales · vista 2.5D isométrica tipo Caesar III/Faraón
    Jugador = Ancestro que ordena. Mapa fijo tipo Tierra (cuna elegida), escala en metros:
    persona adulta 1,7 m · árbol 8–22 m de alto, copa 5–14 m · 1 año = 1 h (estación 15 min). */
 (function(){
@@ -14,44 +14,110 @@ MODEL_CATS.forEach(c=>{for(let i=0;i<10;i++){const n='modelo-'+c+'-'+i,im=new Im
 function modelCat(m){return m.role==='bebé'?'bebe':m.age<13?(m.sex==='F'?'nina':'nino'):m.age>60?(m.sex==='F'?'anciana':'anciano'):(m.sex==='F'?'mujer':'hombre')}
 ['entrada-cueva','pino','roble','roca','arbusto-bayas','ciervo','mamut','lobo','oso','hoguera','jugador-camina','jugador-idle','jugador-recolecta','tienda','montana','cesped-verde'].forEach(n=>{const im=new Image();im.onerror=()=>{if(!im.src.endsWith('.svg'))im.src='./public/assets/anime/'+n+'.svg'};im.src='./public/assets/anime/'+n+'.webp';SPRITES[n]=im});
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const HORIZONS=['Paleolítico','Neolítico','Calcolítico','Cobre','Bronce','Hierro','Urbano'];
+const REL_TIERS=[[-100,'enemigo','⚔'],[-60,'hostil','😠'],[-20,'neutral','😐'],[20,'amigo','🙂'],[50,'comerciante','⚖'],[80,'socio','🤝']];
+const GROUP_NAMES=['Clan del Río','Gente del Roble','Clan de la Peña','Gente del Vado','Clan del Cuervo','Gente de la Sal','Clan del Bisonte','Gente del Fuego','Clan de la Loma','Gente del Junco','Clan del Oso','Gente de la Cueva Alta','Clan del Manantial','Gente del Pedernal','Clan de la Bruma','Gente del Camino'];
 const TECH=[
- {id:'fuego',era:'Piedra Nueva',name:'Fuego domesticado',cost:0,desc:'Hoguera permanente'},
- {id:'talla',era:'Piedra Nueva',name:'Talla lítica',cost:3,desc:'+50% piedra/madera'},
- {id:'hacha',era:'Piedra Nueva',name:'Hacha de piedra',cost:5,req:'talla',desc:'Fabrícala en la tarjeta por 5 piedra + 2 madera y equípala para talar árboles (arbustos a mano)'},
- {id:'anzuelo',era:'Piedra Nueva',name:'Anzuelo y red',cost:4,desc:'Pesca eficaz'},
- {id:'nadar',era:'Piedra Nueva',name:'Nadar',cost:4,req:'anzuelo',desc:'Aprender a nadar (tarjeta): cruzar agua >0,50 m sin ahogarse'},
- {id:'trampas',era:'Mesolítico',name:'Trampas',cost:8,req:'talla',desc:'Caza más segura',order:['trampas','🪤 Trampas']},
- {id:'arco',era:'Mesolítico',name:'Arco',cost:10,req:'talla',desc:'Caza +100%'},
+ {id:'fuego',era:'Paleolítico',name:'Fuego domesticado',cost:0,desc:'Hoguera permanente'},
+ {id:'talla',era:'Paleolítico',name:'Talla lítica',cost:3,desc:'+50% piedra/madera'},
+ {id:'hacha',era:'Paleolítico',name:'Hacha de piedra',cost:5,req:'talla',desc:'Fabrícala en la tarjeta por 5 piedra + 2 madera y equípala para talar árboles (arbustos a mano)'},
+ {id:'anzuelo',era:'Paleolítico',name:'Anzuelo y red',cost:4,desc:'Pesca eficaz'},
+ {id:'nadar',era:'Paleolítico',name:'Nadar',cost:4,req:'anzuelo',desc:'Aprender a nadar (tarjeta): cruzar agua >0,50 m sin ahogarse'},
+ {id:'trampas',era:'Paleolítico',name:'Trampas',cost:8,req:'talla',desc:'Caza más segura',order:['trampas','🪤 Trampas']},
+ {id:'arco',era:'Paleolítico',name:'Arco',cost:10,req:'talla',desc:'Caza +100%'},
  {id:'ceramica',era:'Neolítico',name:'Cerámica',cost:14,req:'fuego',desc:'Almacén agua/comida',order:['arcilla','🏺 Arcilla']},
  {id:'cultivo',era:'Neolítico',name:'Cultivo',cost:18,req:'ceramica',desc:'Sembrar cereales',order:['cultivar','🌾 Cultivar']},
  {id:'domesticacion',era:'Neolítico',name:'Domesticación',cost:20,req:'trampas',desc:'Animales del clan',order:['domesticar','🐐 Domesticar']},
  {id:'aldea',era:'Neolítico',name:'Aldea',cost:26,req:'cultivo',desc:'Cabañas y granero',order:['construir','🏠 Construir']},
- {id:'cobre',era:'Edad de los Metales',name:'Cobre',cost:40,req:'aldea',desc:'Metalurgia inicial',order:['cobre','⛏ Cobre']},
- {id:'bronce',era:'Edad de los Metales',name:'Bronce',cost:60,req:'cobre',desc:'Herramientas superiores'},
- {id:'rueda',era:'Edad de los Metales',name:'Rueda y carros',cost:55,req:'aldea',desc:'Transporte pesado'}];
+ {id:'cobre',era:'Calcolítico',name:'Cobre',cost:40,req:'aldea',desc:'Metalurgia inicial',order:['cobre','⛏ Cobre']},
+ {id:'bronce',era:'Bronce',name:'Bronce',cost:60,req:'cobre',desc:'Herramientas superiores'},
+ {id:'rueda',era:'Cobre',name:'Rueda y carros',cost:55,req:'cobre',desc:'Transporte pesado'},
+ {id:'hierro',era:'Hierro',name:'Hierro',cost:80,req:'bronce',desc:'Armas y herramientas de hierro'},
+ {id:'urbanismo',era:'Urbano',name:'Urbanismo',cost:100,req:'hierro',desc:'Centro urbano y ayuntamientos'}];
 const BUILD_CATS=[['vivienda','🏠 Vivienda'],['caminos','🛤 Caminos'],['talleres','🛠 Talleres'],['servicios','🏺 Servicios'],['militares','🏹 Militares']];
 const BUILDINGS=[
- {id:'refugio',cat:'vivienda',icon:'⛺',name:'Refugio',era:'Piedra Nueva',cost:{madera:15,piedra:5},desc:'Vivienda inicial · +5 plazas',housing:5},
+ {id:'refugio',cat:'vivienda',icon:'⛺',name:'Refugio',era:'Paleolítico',cost:{madera:15,piedra:5},desc:'Vivienda inicial · +5 plazas',housing:5},
  {id:'cabana',cat:'vivienda',icon:'🏠',name:'Cabaña',era:'Neolítico',req:'aldea',cost:{madera:30,piedra:10},desc:'Vivienda de aldea · +8 plazas',housing:8},
  {id:'casa_piedra',cat:'vivienda',icon:'🏡',name:'Casa de piedra',era:'Neolítico',req:'ceramica',cost:{piedra:45,madera:15,arcilla:10},desc:'Resistente · +12 plazas',housing:12},
- {id:'centro_urbano',cat:'vivienda',icon:'🏛',name:'Centro urbano',era:'Edad de los Metales',req:'rueda',cost:{madera:120,piedra:120,arcilla:40},desc:'Corazón de la ciudad · +30 plazas',housing:30},
- {id:'sendero',cat:'caminos',icon:'👣',name:'Sendero',era:'Piedra Nueva',cost:{},desc:'Tramo de 30 m girable (R) · +20% velocidad al pisarlo'},
+ {id:'centro_urbano',cat:'vivienda',icon:'🏛',name:'Centro urbano',era:'Urbano',req:'urbanismo',cost:{madera:120,piedra:120,arcilla:40},desc:'Corazón de la ciudad · +30 plazas',housing:30},
+ {id:'sendero',cat:'caminos',icon:'👣',name:'Sendero',era:'Paleolítico',cost:{},desc:'Tramo de 30 m girable (R) · +20% velocidad al pisarlo'},
  {id:'camino_piedra',cat:'caminos',icon:'🛤',name:'Camino de piedra',era:'Neolítico',req:'aldea',cost:{piedra:30},desc:'Empedrado girable (R) · +30% velocidad al pisarlo'},
- {id:'puente',cat:'caminos',icon:'🌉',name:'Puente',era:'Edad de los Metales',req:'rueda',cost:{madera:60,piedra:20},desc:'Cruza el río, girable (R) · +30% velocidad'},
- {id:'taller_litico',cat:'talleres',icon:'🪓',name:'Taller lítico',era:'Piedra Nueva',req:'talla',cost:{piedra:15,madera:10},desc:'Herramientas de piedra · +🧠'},
+ {id:'puente',cat:'caminos',icon:'🌉',name:'Puente',era:'Cobre',req:'rueda',cost:{madera:60,piedra:20},desc:'Cruza el río, girable (R) · +30% velocidad'},
+ {id:'taller_litico',cat:'talleres',icon:'🪓',name:'Taller lítico',era:'Paleolítico',req:'talla',cost:{piedra:15,madera:10},desc:'Herramientas de piedra · +🧠'},
  {id:'horno',cat:'talleres',icon:'🏺',name:'Horno de cerámica',era:'Neolítico',req:'ceramica',cost:{arcilla:25,piedra:15},desc:'Vasijas y almacén · +🧠'},
- {id:'fragua_cobre',cat:'talleres',icon:'🔥',name:'Fragua de cobre',era:'Edad de los Metales',req:'cobre',cost:{piedra:40,carbon:10},desc:'Metalurgia inicial · +🧠'},
- {id:'fragua_bronce',cat:'talleres',icon:'⚒',name:'Fragua de bronce',era:'Edad de los Metales',req:'bronce',cost:{piedra:60,carbon:20,bronce:10},desc:'Herramientas superiores · +🧠'},
+ {id:'fragua_cobre',cat:'talleres',icon:'🔥',name:'Fragua de cobre',era:'Calcolítico',req:'cobre',cost:{piedra:40,carbon:10},desc:'Metalurgia inicial · +🧠'},
+ {id:'fragua_bronce',cat:'talleres',icon:'⚒',name:'Fragua de bronce',era:'Bronce',req:'bronce',cost:{piedra:60,carbon:20,bronce:10},desc:'Herramientas superiores · +🧠'},
+ {id:'fragua_hierro',cat:'talleres',icon:'⚒',name:'Fragua de hierro',era:'Hierro',req:'hierro',cost:{piedra:70,carbon:30,hierro:15},desc:'Hierro trabajado · +🧠'},
  {id:'almacen',cat:'servicios',icon:'📦',name:'Almacén',era:'Neolítico',req:'ceramica',cost:{madera:25,arcilla:10},desc:'Guarda comida y agua'},
  {id:'granero',cat:'servicios',icon:'🌾',name:'Granero',era:'Neolítico',req:'cultivo',cost:{madera:40},desc:'Cosecha a resguardo'},
  {id:'pozo',cat:'servicios',icon:'💧',name:'Pozo',era:'Neolítico',req:'aldea',cost:{piedra:30},desc:'Agua junto a las viviendas · +20 agua'},
- {id:'mercado',cat:'servicios',icon:'⚖',name:'Mercado',era:'Edad de los Metales',req:'rueda',cost:{madera:60,piedra:30},desc:'Intercambio del centro urbano · +🧠'},
- {id:'empalizada',cat:'militares',icon:'🪵',name:'Empalizada',era:'Mesolítico',req:'trampas',cost:{madera:40},desc:'Defensa del campamento · +5% resistencia'},
- {id:'atalaya',cat:'militares',icon:'🗼',name:'Atalaya',era:'Mesolítico',req:'arco',cost:{madera:35,piedra:10},desc:'Vigía: revela el entorno'},
- {id:'cuartel',cat:'militares',icon:'🛡',name:'Cuartel',era:'Edad de los Metales',req:'bronce',cost:{madera:60,piedra:40},desc:'Defensores organizados · +10% resistencia'}];
-function currentEra(){if(S.tech.has('bronce')||S.tech.has('cobre')||S.tech.has('rueda'))return 'Edad de los Metales';
- if(S.tech.has('aldea')||S.tech.has('cultivo')||S.tech.has('ceramica')||S.tech.has('domesticacion'))return 'Neolítico';
- if(S.tech.has('trampas')||S.tech.has('arco'))return 'Mesolítico';return 'Piedra Nueva'}
+ {id:'mercado',cat:'servicios',icon:'⚖',name:'Mercado',era:'Cobre',req:'rueda',cost:{madera:60,piedra:30},desc:'Intercambio del centro urbano · +🧠'},
+ {id:'empalizada',cat:'militares',icon:'🪵',name:'Empalizada',era:'Paleolítico',req:'trampas',cost:{madera:40},desc:'Defensa del campamento · +5% resistencia'},
+ {id:'atalaya',cat:'militares',icon:'🗼',name:'Atalaya',era:'Paleolítico',req:'arco',cost:{madera:35,piedra:10},desc:'Vigía: revela el entorno'},
+ {id:'cuartel',cat:'militares',icon:'🛡',name:'Cuartel',era:'Bronce',req:'bronce',cost:{madera:60,piedra:40},desc:'Defensores organizados · +10% resistencia'}];
+function horizonName(i){return HORIZONS[Math.max(0,Math.min(HORIZONS.length-1,i||0))]}
+function currentHorizon(){return horizonName(S?S.horizon:0)}
+function currentEra(){return currentHorizon()} // alias: ya no son edades, son horizontes culturales
+TECH.forEach(t=>t.hor=HORIZONS.indexOf(t.era));BUILDINGS.forEach(b=>b.hor=HORIZONS.indexOf(b.era));
+function relationOf(g){if(g.status==='conquistado')return{key:'conquistado',label:'conquistado',icon:'🏳'};
+ if(g.friendship>=80)return{key:'socio',label:'socio',icon:'🤝'};
+ if(g.friendship>=50)return{key:'comerciante',label:'comerciante',icon:'⚖'};
+ if(g.friendship>=20)return{key:'amigo',label:'amigo',icon:'🙂'};
+ if(g.friendship>-20)return{key:'neutral',label:'neutral',icon:'😐'};
+ if(g.friendship>-60)return{key:'hostil',label:'hostil',icon:'😠'};
+ return{key:'enemigo',label:'enemigo',icon:'⚔'}}
+function relationColor(g){return{enemigo:'#ff5040',hostil:'#ff9a4a',neutral:'#d8d2c4',amigo:'#7ee787',comerciante:'#ffd76a',socio:'#6ee7ff',conquistado:'#c9a2ff'}[relationOf(g).key]||'#fff'}
+function discoveredGroups(){return (S.groups||[]).filter(g=>g.discovered||g.status==='conquistado')}
+function ownedCaveCount(){return 1+(S.groups||[]).filter(g=>g.status==='conquistado'||relationOf(g).key==='socio').length}
+function makeMission(R){const res=['comida','madera','piedra','agua'][Math.floor(R()*4)];
+ return{res,amount:20+Math.floor(R()*26),rewardRes:['piedra','madera','comida','conocimiento'][Math.floor(R()*4)],reward:12+Math.floor(R()*22)}}
+function makeGroup(R,baseHorizon,existing,mountains,idx){
+ for(let tries=0;tries<240;tries++){
+  const a=R()*6.283,dist=105+R()*185,x=Math.cos(a)*dist,y=Math.sin(a)*dist;
+  if(Math.abs(x)>292||Math.abs(y)>292)continue;
+  const rx=(x-165)/42,ry=y/340;if(rx*rx+ry*ry<1.12)continue; // no en el agua
+  if(mountains.some(mt=>Math.hypot(x-mt.x,y-mt.y)<mt.r+18))continue; // donde cuadre: llano junto a la cueva
+  if(Math.hypot(x,y)<92)continue;
+  if(existing.some(g=>Math.hypot(g.x-x,g.y-y)<72))continue;
+  const ahead=R()<.45?1:0; // relación con tu horizonte: igual o +1, nunca más
+  const horizon=Math.min(HORIZONS.length-1,baseHorizon+ahead);
+  const pop=14+Math.floor(R()*21),friendship=Math.round(-85+R()*150);
+  const maxhp=420+pop*16+horizon*90;
+  const used=new Set(existing.map(g=>g.name));let gname=GROUP_NAMES[(idx+Math.floor(R()*5))%GROUP_NAMES.length];for(let k=0;k<GROUP_NAMES.length&&used.has(gname);k++)gname=GROUP_NAMES[(idx+k)%GROUP_NAMES.length];
+  return{id:'g'+Math.random().toString(36).slice(2,9),name:gname,x,y,pop,horizon,ahead,friendship,
+   caveHp:maxhp,caveMaxhp:maxhp,status:'libre',discovered:false,credited:false,mission:makeMission(R),tradeCd:0,attackCd:0,raidCd:90+R()*160,warnCd:0,type:'cueva'};
+ }
+ return null}
+function spawnGroups(n){const made=[];for(let i=0;i<n;i++){const g=makeGroup(Math.random,S.horizon,S.groups,S.mountains,S.groups.length+i);
+  if(g){S.groups.push(g);made.push(g)}}return made}
+function checkSedentary(){
+ if(S.sedentary||S.population<150)return false;
+ S.sedentary=true;S.cave.type='ayuntamiento';S.housing+=60;
+ for(const g of S.groups)if(g.status==='conquistado'||relationOf(g).key==='socio')g.type='ayuntamiento';
+ log('🏛 ¡SEDENTARISMO! La población llega a '+Math.floor(S.population)+' (150): todas vuestras cuevas se transforman en AYUNTAMIENTOS y se desbloquea construir VIVIENDAS.');
+ return true}
+function addPopulation(n,why){if(!n)return;S.population=Math.max(alive().length,S.population+n);
+ if(why)log('👥 Población '+Math.floor(S.population)+'/150 para sedentarismo · '+why);checkSedentary()}
+function advanceHorizon(){
+ if(S.horizon>=HORIZONS.length-1){S.caveCredits=Math.min(5,S.caveCredits);return}
+ S.horizon++;S.caveCredits=Math.max(0,S.caveCredits-5);S.knowledge+=10;
+ for(const g of S.groups){if(g.status==='conquistado')continue;
+  g.horizon=Math.min(HORIZONS.length-1,Math.max(g.horizon,S.horizon+(g.ahead?1:0))); // nunca más de +1 sobre ti
+  g.caveMaxhp=420+g.pop*16+g.horizon*90;g.caveHp=Math.min(g.caveMaxhp,g.caveHp+120)}
+ const nuevos=spawnGroups(5);
+ log('🌅 ¡CAMBIO DE HORIZONTE CULTURAL: '+currentHorizon()+'! Cinco cuevas conquistadas o socias lo han hecho posible. Nuevos grupos llegan al territorio ('+nuevos.length+'), como mucho un horizonte por delante de ti. +10 🧠.')}
+function gainCaveCredit(g,how){
+ if(g.credited)return;g.credited=true;S.caveCredits++;S.housing+=30;if(S.sedentary)g.type='ayuntamiento';
+ const joined=how==='conquista'?Math.max(6,Math.round(g.pop*.65)):g.pop;
+ addPopulation(joined,(how==='conquista'?'supervivientes de ':'población socia de ')+g.name+' se suma (+'+joined+'). Cuevas para el próximo horizonte: '+S.caveCredits+'/5.');
+ log('🕳 Cueva '+(how==='conquista'?'conquistada y ocupada':'socia')+': '+g.name+' · '+S.caveCredits+'/5 para cambiar de horizonte cultural ('+currentHorizon()+(S.horizon<HORIZONS.length-1?' → '+horizonName(S.horizon+1):'')+').');
+ if(S.caveCredits>=5)advanceHorizon()}
+function changeFriendship(g,delta,why){
+ const before=relationOf(g).key;g.friendship=Math.max(-100,Math.min(100,g.friendship+delta));
+ const after=relationOf(g);
+ if(why)log(after.icon+' '+g.name+': amistad '+Math.round(g.friendship)+' ('+after.label+') · '+why);
+ if(before!=='socio'&&after.key==='socio'&&g.status!=='conquistado')gainCaveCredit(g,'socio');
+ return after}
 function fmtNum(v){v=Math.floor(v);return v>=1000?(v/1000).toFixed(v>=10000?0:1).replace('.',',')+'k':String(v)}
 function visibleResources(){const r=S.res,t=S.tech;
  const defs=[['comida','🍖','com',1],['agua','💧','agu',1],['madera','🪵','mad',1],['piedra','🪨','pie',1],
@@ -60,7 +126,7 @@ function visibleResources(){const r=S.res,t=S.tech;
   ['bronce','🟠','Br',r.bronce>0||t.has('bronce')],
   ['arcilla','🏺','arc',r.arcilla>0||t.has('ceramica')],['arena','🏖','are',r.arena>0||t.has('aldea')],
   ['perlas','🦪','per',r.perlas>0],['conchas','🐚','con',r.conchas>0],['juncos','🌾','jun',r.juncos>0]];
- return defs.filter(d=>d[3]).map(d=>`<span title="${d[0]}">${d[1]}${d[2]} ${fmtNum(r[d[0]]||0)}</span>`).join('')
+ return `<span title="población / sedentarismo a 150">👥pob ${Math.floor(S.population)}/150</span><span title="horizonte cultural">🌅${currentHorizon()}</span><span title="cuevas conquistadas o socias para el próximo horizonte">🕳${S.caveCredits}/5</span>`+defs.filter(d=>d[3]).map(d=>`<span title="${d[0]}">${d[1]}${d[2]} ${fmtNum(r[d[0]]||0)}</span>`).join('')
   +`<span title="fuego">🔥fue ${Math.round(S.fire)}%</span><span title="conocimiento">🧠sab ${S.knowledge.toFixed(1)}</span>`}
 function costText(cost){const ab={madera:'🪵mad',piedra:'🪨pie',arcilla:'🏺arc',carbon:'⚫C',bronce:'🟠Br',comida:'🍖com',agua:'💧agu'};
  const e=Object.entries(cost||{});return e.length?e.map(([k,v])=>(ab[k]||k)+' '+v).join(' · '):'sin coste'}
@@ -135,7 +201,8 @@ function newState(biome){
  for(let i=0;i<38;i++){const y=(R()-.5)*600,x=165+(R()-.5)*52;
   nodes.push({kind:'agua_recurso',subtype:WATERRES[i%4],x,y,h:.5,copa:3,hp:90,maxhp:90,yield:90,respawn:0});}
  members[8].inside=true; // el bebé vive junto al fuego, dentro
- return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30},refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0,buildCat:null,ordersOpen:false,housing:30,buildPlacement:null};
+ const groups=[];for(let i=0;i<10;i++){const g=makeGroup(R,0,groups,mountains,i);if(g)groups.push(g)} // otros grupos: Paleolítico o Neolítico (+1 máx.), donde cuadre
+ return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30,type:'cueva'},horizon:0,caveCredits:0,population:members.length,sedentary:false,groups,birthTimer:0,refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0,buildCat:null,ordersOpen:false,housing:30,buildPlacement:null};
 }
 function seasonName(){return['Primavera','Verano','Otoño','Invierno'][((S.season%4)+4)%4]}
 const FOG_CELL=8; // m por celda explorada
@@ -628,6 +695,7 @@ function draw(){
  for(const mt of S.mountains)ents.push({d:mt.x+mt.y,kind:'montana',o:mt});
  for(const n of S.nodes)ents.push({d:n.x+n.y,kind:n.kind,o:n});
  for(const b of S.buildings)ents.push({d:b.x+b.y,kind:'casa',o:b});
+ for(const g of S.groups||[])if(g.discovered||g.status==='conquistado')ents.push({d:g.x+g.y,kind:'grupo',o:g});
  ents.push({d:14,kind:'cueva',o:S.cave});
  for(const f of S.hostiles)ents.push({d:f.x+f.y,kind:'fiera',o:f});
  for(const m of S.members)if(m.hp>0&&(!m.inside||m.role==='bebé'))ents.push({d:m.x+m.y,kind:'miembro',o:m});
@@ -707,12 +775,36 @@ function draw(){
    const bw=118*dpr,bx=B[0]-bw/2,by=B[1]-45*sc;
    ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(bx-2,by-16*dpr,bw+4,30*dpr);
    ctx.fillStyle='#ffe9c4';ctx.font=`bold ${11*dpr}px sans-serif`;ctx.textAlign='center';
-   ctx.fillText('🕳 '+S.clanName+' · 🔥'+Math.round(S.fire)+'%',B[0],by-4*dpr);
+   ctx.fillText((S.sedentary?'🏛 Ayuntamiento · ':'🕳 ')+S.clanName+' · 🔥'+Math.round(S.fire)+'%',B[0],by-4*dpr);
    ctx.fillStyle='#3a2a1c';ctx.fillRect(bx,by,bw,7*dpr);
    ctx.fillStyle=S.cave.hp>S.cave.maxhp*.5?'#e8a24a':S.cave.hp>S.cave.maxhp*.25?'#ffd76a':'#ff7b72';
    ctx.fillRect(bx,by,bw*Math.max(0,S.cave.hp/S.cave.maxhp),7*dpr);
    ctx.fillStyle='#fff';ctx.font=`${10*dpr}px sans-serif`;
    ctx.fillText('❤ '+Math.max(0,Math.round(S.cave.hp))+'/'+S.cave.maxhp+' · 🛡'+S.cave.resistance+'% · 🔔 dentro '+insideMembers().length+'/'+CAVE_CAP+' · 🏹'+caveDefenseDps()+'/s',B[0],by+18*dpr);
+  }else if(e.kind==='grupo'){
+   const g=o,rel=relationOf(g),col=relationColor(g);
+   diamond(g.x,g.y,15,'rgba(122,96,62,.92)');shadow(g.x,g.y,13,.3);
+   ctx.strokeStyle=col;ctx.lineWidth=2.6*dpr;ctx.beginPath();ctx.ellipse(x,y,10.5*sc,5.2*sc,0,0,7);ctx.stroke();
+   if(!drawSprite(ctx,'entrada-cueva',x,y+2*sc,34*sc,27*sc)){
+    ctx.fillStyle='#5d4932';ctx.beginPath();ctx.moveTo(x-11*sc,y+2*sc);ctx.lineTo(x-7*sc,y-13*sc);ctx.lineTo(x+7*sc,y-13*sc);ctx.lineTo(x+11*sc,y+2*sc);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#120c07';ctx.beginPath();ctx.ellipse(x,y-1*sc,4.4*sc,6*sc,0,0,7);ctx.fill()}
+   {const nFig=Math.max(2,Math.min(6,Math.round(g.pop/5)));
+    for(let i=0;i<nFig;i++){const a=i/nFig*6.283+S.time*.05,fx=x+Math.cos(a)*8.5*sc,fy=y+Math.sin(a)*3.6*sc+2*sc;
+     ctx.strokeStyle='#4a3520';ctx.lineWidth=Math.max(1.6,.3*sc);ctx.beginPath();
+     ctx.moveTo(fx,fy-2.6*sc);ctx.lineTo(fx,fy);ctx.moveTo(fx,fy);ctx.lineTo(fx-1*sc,fy+1.6*sc);ctx.moveTo(fx,fy);ctx.lineTo(fx+1*sc,fy+1.6*sc);ctx.stroke();
+     ctx.fillStyle=col;ctx.beginPath();ctx.arc(fx,fy-3.3*sc,.85*sc,0,7);ctx.fill()}}
+   if(g.type==='ayuntamiento'||S.sedentary&&(g.status==='conquistado'||rel.key==='socio')){ctx.font=`${17*dpr}px sans-serif`;ctx.textAlign='center';ctx.fillText('🏛',x,y-19*sc)}
+   const label=(g.status==='conquistado'?'🏳 ':rel.icon+' ')+g.name+' · '+horizonName(g.horizon)+' · 👥'+g.pop+' · '+rel.label+' '+Math.round(g.friendship);
+   ctx.font=`bold ${10.5*dpr}px sans-serif`;ctx.textAlign='center';
+   const tw=ctx.measureText(label).width+14*dpr;
+   ctx.fillStyle='rgba(0,0,0,.68)';ctx.fillRect(x-tw/2,y-31*sc,tw,16*dpr);
+   ctx.fillStyle='#ffe9c4';ctx.fillText(label,x,y-31*sc+11.5*dpr);
+   // barra de amistad -100..100 y vida de su cueva
+   const bw=Math.max(86*dpr,tw-8*dpr);
+   ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(x-bw/2,y+5*dpr,bw,13*dpr);
+   ctx.fillStyle='#3a2a1c';ctx.fillRect(x-bw/2+3*dpr,y+7*dpr,bw-6*dpr,3.5*dpr);
+   ctx.fillStyle=col;ctx.fillRect(x-bw/2+3*dpr,y+7*dpr,(bw-6*dpr)*Math.max(0,Math.min(1,(g.friendship+100)/200)),3.5*dpr);
+   ctx.fillStyle='#e8a24a';ctx.fillRect(x-bw/2+3*dpr,y+12*dpr,(bw-6*dpr)*Math.max(0,g.caveHp/g.caveMaxhp),3*dpr);
   }else if(e.kind==='casa'){
    diamond(o.x,o.y,7,'rgba(150,118,76,.9)');shadow(o.x,o.y,5.5,.3);
    if(!drawSprite(ctx,'tienda',x,y+3*sc,13*sc,11*sc)){ctx.fillStyle='#8a6238';ctx.fillRect(x-4*sc,y-3*sc,8*sc,6*sc)}
@@ -1015,11 +1107,108 @@ function tick(dt){
   }
  }
  S.hostiles=S.hostiles.filter(f=>f.hp>0);
+ tickGroups(dt);
  tickWeather(dt);
  S.revealTimer+=dt;if(S.revealTimer>.4){S.revealTimer=0;revealClan()}
  if(S.auto)autoOrders();
  checkEnd();
 }
+function tickGroups(dt){
+ for(const g of S.groups||[]){
+  g.tradeCd=Math.max(0,(g.tradeCd||0)-dt);g.attackCd=Math.max(0,(g.attackCd||0)-dt);g.warnCd=Math.max(0,(g.warnCd||0)-dt);
+  if(!g.discovered&&isExplored(g.x,g.y)){g.discovered=true;
+   log('👥 Grupo humano descubierto: '+g.name+' · horizonte '+horizonName(g.horizon)+' (tú: '+currentHorizon()+', nunca más de +1) · 👥'+g.pop+' · '+relationOf(g).icon+' '+relationOf(g).label+' ('+Math.round(g.friendship)+'). Comercia, haz misiones o conquista su cueva en 👥 Grupos.')}
+  if(g.status==='conquistado')continue;
+  const rel=relationOf(g).key;
+  if(g.discovered&&(rel==='enemigo'||rel==='hostil')){
+   for(const m of alive()){if(m.inside||m.role==='bebé')continue;
+    if(Math.hypot(m.x-g.x,m.y-g.y)<34){m.hp-=dt*(rel==='enemigo'?2.4:1.2);
+     if(g.warnCd<=0){g.warnCd=14;log('⚔ '+g.name+' ('+rel+') ataca a '+m.name+' cerca de su cueva. Aléjalo, hazlo amigo con misiones/comercio o conquista la cueva.')}
+     if(m.hp<=0&&!m.deadLogged){m.deadLogged=true;log('☠ '+m.name+' ha muerto a manos de '+g.name+'.')}}}
+   g.raidCd-=dt;
+   if(g.discovered&&rel==='enemigo'&&g.raidCd<=0){g.raidCd=260+Math.random()*220;
+    const dmg=Math.max(2,Math.round((6+g.horizon*3)*(1-S.cave.resistance/100)));
+    S.cave.hp-=dmg;log('⚔ Incursión de '+g.name+' (enemigo, '+horizonName(g.horizon)+'): golpea vuestra cueva -'+dmg+' vida. Refugio 🔔 y defensores.');
+    if(S.cave.hp<=0)checkEnd()}
+  }
+ }
+ // población: nacimientos/llegadas si hay comida, agua y plazas en cuevas
+ S.birthTimer+=dt;
+ if(S.birthTimer>=60){S.birthTimer=0;
+  const cap=S.housing;
+  if(S.population<cap&&S.res.comida>35&&S.res.agua>25&&alive().some(m=>m.age>=16&&m.age<60)){
+   const born=Math.max(1,Math.min(4,Math.round(S.population*.04)));
+   S.res.comida-=born*2;S.res.agua-=born;
+   addPopulation(born,'nacimientos y llegadas al clan (+'+born+'). Plazas '+Math.floor(S.population)+'/'+cap+'.');
+  }else if(S.population<150&&S.population>=cap){
+   // sin plazas no crece: hacen falta más cuevas conquistadas/socias o viviendas tras el sedentarismo
+  }
+ }
+ if(S.population<alive().length)S.population=alive().length;
+ checkSedentary();
+}
+window.clanGroups=()=>{const el=$('#clan-groups');if(el)el.style.display='flex';renderGroups();renderHUD()};
+function renderGroups(){const el=$('#clan-groups-body');if(!el||!S)return;
+ const known=discoveredGroups(),unknown=(S.groups||[]).length-known.length;
+ el.innerHTML=`<p>🌅 Tu horizonte: <b>${currentHorizon()}</b> · 🕳 <b>${S.caveCredits}/5</b> cuevas conquistadas o socias para el próximo horizonte · 👥 población <b>${Math.floor(S.population)}/150</b>${S.sedentary?' · 🏛 <b>SEDENTARIO</b>: cuevas = ayuntamientos, viviendas desbloqueadas':' para sedentarismo'}.</p>
+ <p>Los otros grupos van a tu horizonte o <b>uno más, nunca más</b>. Amistad: ⚔ enemigo → 😠 hostil → 😐 neutral → 🙂 amigo → ⚖ comerciante → 🤝 socio. Sube comerciando y cumpliendo misiones; si son enemigos puedes <b>ocupar su cueva</b> conquistándola.</p>
+ ${known.length?known.map(g=>{const rel=relationOf(g),m=g.mission,dist=Math.round(Math.hypot(g.x,g.y));
+  const pct=Math.max(0,Math.min(100,(g.friendship+100)/2));
+  return `<div class="clan-group">
+   <div class="clan-group-head"><b>${g.type==='ayuntamiento'?'🏛':g.status==='conquistado'?'🏳':'🕳'} ${esc(g.name)}</b><span>${horizonName(g.horizon)} · 👥${g.pop} · ${dist} m</span></div>
+   <div>${rel.icon} <b>${rel.label}</b> · amistad ${Math.round(g.friendship)}/100 · cueva ❤${Math.max(0,Math.round(g.caveHp))}/${g.caveMaxhp}${g.credited?' · ✅ cuenta para el horizonte':''}</div>
+   <div class="clan-friend"><div style="width:${pct}%;background:${relationColor(g)}"></div></div>
+   <div class="clan-friend-scale"><span>⚔ enemigo</span><span>😠 hostil</span><span>😐 neutral</span><span>🙂 amigo</span><span>⚖ comerciante</span><span>🤝 socio</span></div>
+   ${g.status==='conquistado'?'<p>🏳 Cueva ocupada por tu clan'+(S.sedentary?' y convertida en ayuntamiento':'')+'.</p>':`
+   <p>📜 Misión: entrega <b>${m.amount} ${m.res}</b> → amistad +22 y recompensa ${m.rewardRes==='conocimiento'?Math.max(3,Math.ceil(m.reward/4)):m.reward} ${m.rewardRes}.</p>
+   <div class="clan-orders">
+    <button ${g.friendship<=-60||g.tradeCd>0||S.res.comida<20?'disabled':''} onclick="clanGroupAction('${g.id}','trade')" title="Comerciar: das 20 comida">⚖ Comerciar (20🍖)</button>
+    <button ${(S.res[m.res]||0)<m.amount?'disabled':''} onclick="clanGroupAction('${g.id}','mission')">📜 Cumplir misión</button>
+    <button ${rel.key==='socio'||g.attackCd>0?'disabled':''} onclick="clanGroupAction('${g.id}','attack')">⚔ Atacar y ocupar cueva</button>
+    <button onclick="clanGroupAction('${g.id}','go')">🗺 Ir a su cueva</button>
+   </div>${g.tradeCd>0?'<small>Comercio en espera '+Math.ceil(g.tradeCd)+' s.</small>':''}${g.attackCd>0?'<small> Ataque en espera '+Math.ceil(g.attackCd)+' s.</small>':''}`}
+  </div>`}).join(''):'<p>🧭 Aún no has descubierto ningún grupo: explora fuera de la niebla de guerra.</p>'}
+ ${unknown?'<p>🌫 Quedan '+unknown+' grupos sin descubrir en la niebla.</p>':''}`;}
+window.renderGroups=renderGroups;
+window.clanGroupAction=(id,action)=>{const g=(S.groups||[]).find(v=>v.id===id);if(!g)return;
+ if(action==='go'){S.cam.x=g.x;S.cam.y=g.y;S.cam.scale=Math.max(S.cam.scale,2.6);clanClose('clan-groups');log('🗺 Cámara en la cueva de '+g.name+' ('+horizonName(g.horizon)+', '+relationOf(g).label+').');renderHUD();return}
+ if(g.status==='conquistado'){log('🏳 La cueva de '+g.name+' ya está ocupada por tu clan.');return}
+ if(action==='trade'){
+  if(g.friendship<=-60){log('⚔ '+g.name+' es enemigo: no comercia. Cumple una misión como tributo o conquista su cueva.');return}
+  if(g.tradeCd>0){log('⚖ '+g.name+' aún no quiere comerciar ('+Math.ceil(g.tradeCd)+' s).');return}
+  if(S.res.comida<20){log('⚖ Comerciar cuesta 20 comida del almacén.');return}
+  S.res.comida-=20;g.tradeCd=45;
+  const gainRes=g.horizon>=2?'bronce':g.horizon>=1?'piedra':'madera',gainAmt=g.horizon>=2?8:24;
+  S.res[gainRes]=(S.res[gainRes]||0)+gainAmt;S.knowledge+=1;
+  changeFriendship(g,12,'comercio: -20🍖, +'+gainAmt+' '+gainRes+', +1🧠.');
+ }else if(action==='mission'){
+  const m=g.mission;
+  if((S.res[m.res]||0)<m.amount){log('📜 Misión de '+g.name+': faltan '+m.amount+' '+m.res+' en el almacén.');return}
+  S.res[m.res]-=m.amount;
+  const rewardAmt=m.rewardRes==='conocimiento'?Math.max(3,Math.ceil(m.reward/4)):m.reward;
+  if(m.rewardRes==='conocimiento')S.knowledge+=rewardAmt;else S.res[m.rewardRes]=(S.res[m.rewardRes]||0)+rewardAmt;
+  g.mission=makeMission(Math.random);
+  changeFriendship(g,22,'misión cumplida: -'+m.amount+' '+m.res+', +'+rewardAmt+' '+m.rewardRes+'. Nueva misión en 👥 Grupos.');
+ }else if(action==='attack'){
+  if(relationOf(g).key==='socio'){log('🤝 '+g.name+' es socio: no se ataca a un socio. Su cueva ya cuenta para el horizonte.');return}
+  if(g.attackCd>0){log('⚔ Tu clan se reagrupa ('+Math.ceil(g.attackCd)+' s).');return}
+  g.attackCd=18;
+  const fighters=alive().filter(m=>m.age>=13&&m.role!=='bebé');
+  const strength=fighters.reduce((a,m)=>a+meleePower(m)+(rangedPower(m)?.atk||0),0);
+  const defense=g.pop*(2.2+g.horizon*1.4)+g.caveHp/28;
+  const dmg=Math.max(18,Math.round(strength*2.6-defense*.5));
+  const clanDmg=Math.max(0,Math.round(defense*.75-strength*.35));
+  g.caveHp-=dmg;g.pop=Math.max(4,g.pop-Math.round(dmg/95));
+  if(clanDmg>0&&fighters.length){const each=Math.ceil(clanDmg/fighters.length);
+   fighters.forEach(m=>{m.hp-=Math.max(0,each-defenseOf(m));if(m.hp<=0&&!m.deadLogged){m.deadLogged=true;log('☠ '+m.name+' ha muerto atacando la cueva de '+g.name+'.')}})}
+  changeFriendship(g,-35,'ataque a su cueva: -'+dmg+' vida de cueva'+(clanDmg?', tu clan sufre -'+clanDmg+' salud repartida':'')+'.');
+  if(g.caveHp<=0){g.caveHp=0;g.status='conquistado';g.friendship=-100;g.type=S.sedentary?'ayuntamiento':'cueva';
+   reveal(g.x,g.y,70);
+   log('🏳 ¡CUEVA OCUPADA! '+g.name+' cae y su cueva pasa a tu clan'+(S.sedentary?' como ayuntamiento':'')+'.');
+   gainCaveCredit(g,'conquista');
+  }else log('⚔ La cueva de '+g.name+' resiste: ❤'+Math.round(g.caveHp)+'/'+g.caveMaxhp+'. Ataca de nuevo o hazlos amigos con misiones/comercio.');
+ }
+ renderGroups();renderHUD();checkEnd()};
 function harvest(m){
  const mult=(S.tech.has('talla')?1.5:1);
  const gain=(res,amt)=>{const put=addToBag(m,res,amt);S.knowledge+=.35;gainXp(m,4);
@@ -1064,7 +1253,7 @@ function harvest(m){
     if(t){const rp=rangedPower(m);t.hp-=Math.round((rp?rp.atk+18:meleePower(m)*2)*(m.order==='trampas'?1.3:1));gainXp(m,6);
     if(Math.random()<.12&&m.order==='cazar'){m.hp-=12;log('🦌 '+m.name+' resulta herido cazando.')}
     if(t.hp<=0){gain('comida',t.yield);t.respawn=300;log('🏹 Presa cobrada: +'+t.yield+' comida a la bolsa de '+m.name+'.');m.target=nearestNode('animal',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'construir':{if(S.res.madera>=20&&S.res.piedra>=10){S.res.madera-=20;S.res.piedra-=10;const b={x:m.x+8,y:m.y};S.buildings.push(b);
+  case 'construir':{if(!S.sedentary){log('🏠 Viviendas bloqueadas hasta el sedentarismo: población '+Math.floor(S.population)+'/150. Conquista o haz socias cuevas y crece.');m.order='descansar';break}if(S.res.madera>=20&&S.res.piedra>=10){S.res.madera-=20;S.res.piedra-=10;const b={x:m.x+8,y:m.y};S.buildings.push(b);
     S.nodes.forEach(n=>{if(Math.hypot(n.x-b.x,n.y-b.y)<10){n.built=true;n.respawn=0}});log('🏠 Cabaña construida: el terreno ocupado ya no rebrota.')}else log('🏠 Faltan 20 madera y 10 piedra en el almacén de la cueva (deposita tu bolsa primero).');m.order='descansar';break}
   case 'camino':{const bp=m.buildPoint||{x:m.x,y:m.y};
     const dx=bp.x-m.x,dy=bp.y-m.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
@@ -1105,6 +1294,7 @@ function renderHUD(){
  <button id="clan-refuge-btn" onclick="clanRefuge()" title="Campana de refugio">${S.refuge?'🔕 Salir':'🔔 Refugio'} ${insideMembers().length}/${CAVE_CAP}</button>
  <button onclick="clanOrder('explorar')" title="Explorar">🧭 Explorar</button>
  <button onclick="clanOrders()" title="Órdenes del seleccionado">${S.ordersOpen?'✖ Órdenes':'📜 Órdenes'}</button>
+ <button onclick="clanGroups()" title="Otros grupos humanos, amistad, comercio, misiones y conquista">👥 Grupos ${discoveredGroups().length}/${(S.groups||[]).length}</button>
  <button onclick="clanTech()" title="Árbol de conocimiento">🌳 Saber</button>
  <button onclick="clanSound()" title="Mar y gaviotas">${soundOn?'🔊':'🔇'}</button>
  <button onclick="clanSpeed()" title="Velocidad">⏩x${S.speed}</button>
@@ -1114,20 +1304,19 @@ function renderHUD(){
  const catBtns=BUILD_CATS.map(([id,label])=>`<button class="${S.buildCat===id?'clan-cat-on':''}" onclick="clanBuildCat('${id}')">${label}</button>`).join('');
  let sub='';
  if(S.buildCat){const items=BUILDINGS.filter(b=>b.cat===S.buildCat);
-  sub=`<div class="clan-build-sub">${items.map(b=>{const locked=b.req&&!S.tech.has(b.req),afford=canAfford(b.cost);
-   const reqName=b.req?(TECH.find(t=>t.id===b.req)||{}).name||b.req:'';
-   return `<button ${locked||!afford?'disabled':''} onclick="clanBuild('${b.id}')" title="${esc(b.desc)}">${locked?'🔒':b.icon} ${b.name}<small>${locked?b.era+' · requiere '+reqName:costText(b.cost)+' · '+b.desc}</small></button>`}).join('')}
-  ${S.buildCat==='vivienda'?`<span class="clan-housing">🏠 plazas ${alive().length}/${S.housing} · edad: ${currentEra()}</span>`:''}</div>`}
+  sub=`<div class="clan-build-sub">${items.map(b=>{const lock=buildLockedReason(b),locked=!!lock,afford=canAfford(b.cost);
+   return `<button ${locked||!afford?'disabled':''} onclick="clanBuild('${b.id}')" title="${esc(b.desc)}">${locked?'🔒':b.icon} ${b.name}<small>${locked?b.era+' · '+lock:costText(b.cost)+' · '+b.desc}</small></button>`}).join('')}
+  ${S.buildCat==='vivienda'?`<span class="clan-housing">🏠 plazas ${Math.floor(S.population)}/${S.housing} · horizonte: ${currentHorizon()} · ${S.sedentary?'🏛 sedentario: viviendas desbloqueadas':'👥 sedentarismo a 150 pob.'}</span>`:''}</div>`}
  const pl=S.buildPlacement,plB=pl?BUILDINGS.find(v=>v.id===pl.id):null;
  const plHtml=pl&&plB?`<div class="clan-placement ${pl.valid?'ok':'bad'}"><span>${plB.icon} <b>${plB.name}</b>${plB.cat==='caminos'?' · orientación <b>'+rotLabel(pl.rot||0)+'</b> · '+(plB.id==='sendero'?'+20% velocidad':'+30% velocidad'):''} · ${pl.valid?'✅ solar válido':'⛔ '+esc(pl.reason)} · ${pl.confirm?'toca el mapa para mover el fantasma y confirma':'clic para construir · Mayús+clic para varios · clic derecho/Esc cancela'}</span>${plB.cat==='caminos'?`<button onclick="clanRotateBuild()" title="Girar el tramo 45° (tecla R)">🔄 Girar (R)</button>`:''}${pl.confirm?`<button ${pl.valid?'':'disabled'} onclick="clanConfirmBuild()">✅ Construir aquí</button>`:''}<button onclick="clanCancelBuild()">✖ Cancelar</button></div>`:'';
- el.innerHTML=`${plHtml}<div class="clan-bottom-row"><button class="clan-cave-btn" onclick="clanCave()" title="Interior de la cueva y habitantes">🕳 Cueva ${insideMembers().length}/${CAVE_CAP}</button>${catBtns}</div>
- ${sub||`<div class="clan-log">🏗 Construcción por edades (${currentEra()}): elige Vivienda, Caminos, Talleres, Servicios o Militares · clic izq. selecciona, der. ordena · cámara: bordes, flechas/WASD o arrastrar · construye eligiendo solar sin niebla · ${S.log[0]||''}</div>`}`;
+ el.innerHTML=`${plHtml}<div class="clan-bottom-row"><button class="clan-cave-btn" onclick="clanCave()" title="Interior de la cueva y habitantes">${S.sedentary?'🏛 Ayuntamiento':'🕳 Cueva'} ${insideMembers().length}/${CAVE_CAP}</button>${catBtns}</div>
+ ${sub||`<div class="clan-log">🏗 Construcción por horizontes culturales (${currentHorizon()} · 🕳${S.caveCredits}/5 · 👥${Math.floor(S.population)}/150): elige Vivienda, Caminos, Talleres, Servicios o Militares · clic izq. selecciona, der. ordena · cámara: bordes, flechas/WASD o arrastrar · construye eligiendo solar sin niebla · ${S.log[0]||''}</div>`}`;
  const clock=$('#clan-clock');
  if(clock){const icons=['🌸','☀️','🍂','❄️'],ll=worldToLonLat(S.cam.x,S.cam.y),wind=windInfo();
   const alt=terrainAlt(S.cam.x,S.cam.y),dep=waterDepth(S.cam.x,S.cam.y);
   clock.innerHTML=`<div class="clan-clock-main">${icons[((S.season%4)+4)%4]} <b>${seasonName()}</b> · Año ${S.year} <span class="clan-temp">${temperature()}°C</span></div>
   <div class="clan-clock-sub">${weatherLabel().icon} ${weatherLabel().label} · 💨 viento ${wind.dir} ${wind.kmh} km/h · ⛰ altitud ${alt} m${dep?' · 💧 profundidad '+dep.toFixed(2).replace('.',',')+' m':''} · 📍 lat ${ll.lat.toFixed(3)}°</div>
-  <div class="clan-clock-sub">${esc(S.clanName)} · ${S.info.short}</div>`}
+  <div class="clan-clock-sub">${esc(S.clanName)} · ${S.info.short} · 🌅 ${currentHorizon()} · 👥 ${Math.floor(S.population)}/150 · 🕳 ${S.caveCredits}/5</div>`}
  if($('#clan-cave')&&$('#clan-cave').style.display==='flex'&&document.activeElement.tagName!=='INPUT')renderCave();
  renderCard(false);
 }
@@ -1165,6 +1354,9 @@ function drawMinimap(cv){
   ctx.fillStyle=n.kind==='arbol'?'#1e4620':n.kind==='roca'?'#9a968c':n.kind==='animal'?'#c98a5a':n.kind==='arbusto'?'#7fae4c':'#ffd76a';
   ctx.beginPath();ctx.arc(x,y,Math.max(1.2*devicePixelRatio,(n.copa||2)*S.cam.scale*k*.7),0,7);ctx.fill()}
  for(const b of S.buildings){const[x,y]=P(b.x,b.y);ctx.fillStyle='#e8b477';ctx.fillRect(x-2.5*devicePixelRatio,y-2.5*devicePixelRatio,5*devicePixelRatio,5*devicePixelRatio)}
+ for(const g of S.groups||[]){if(!g.discovered&&g.status!=='conquistado')continue;const[x,y]=P(g.x,g.y);if(x<0||y<0||x>W||y>H)continue;
+  ctx.fillStyle=relationColor(g);ctx.strokeStyle='#000';ctx.lineWidth=devicePixelRatio;
+  ctx.beginPath();ctx.arc(x,y,4*devicePixelRatio,0,7);ctx.fill();ctx.stroke()}
  {const[x,y]=P(0,10);ctx.fillStyle='#ffd76a';ctx.strokeStyle='#5a3a1a';ctx.lineWidth=devicePixelRatio;
   ctx.beginPath();ctx.arc(x,y,4*devicePixelRatio,0,7);ctx.fill();ctx.stroke()}
  // niebla de guerra sobre el minimapa, igual que en pantalla
@@ -1214,6 +1406,9 @@ function drawPlanet(cv,zoomKey,mini){
  if(zoomKey==='local'||zoomKey==='regional'){for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const ll=worldToLonLat(n.x,n.y);const X=px(ll.lon),Y=py(ll.lat);if(X<0||Y<0||X>W||Y>H)continue;
   ctx.fillStyle=n.kind==='arbol'?'#234d24':n.kind==='roca'?'#8a877e':n.kind==='animal'?'#a9744f':'#7fae4c';
   ctx.beginPath();ctx.arc(X,Y,Math.max(1.6,(n.copa||2)/2/(z.span*111320)*W),0,7);ctx.fill();}}
+ if(zoomKey==='local'||zoomKey==='regional')for(const g of S.groups||[]){if(!g.discovered&&g.status!=='conquistado')continue;
+  const ll=worldToLonLat(g.x,g.y),X=px(ll.lon),Y=py(ll.lat);if(X<0||Y<0||X>W||Y>H)continue;
+  ctx.fillStyle=relationColor(g);ctx.strokeStyle='#000';ctx.beginPath();ctx.arc(X,Y,4*devicePixelRatio,0,7);ctx.fill();ctx.stroke()}
  // Cuna marcada sobre la niebla + clan
  const X0=px(S.info.lon),Y0=py(S.info.lat);
  ctx.strokeStyle='#ffd76a';ctx.lineWidth=2*devicePixelRatio;ctx.beginPath();ctx.arc(X0,Y0,(mini?5:9)*devicePixelRatio,0,7);ctx.stroke();
@@ -1323,9 +1518,14 @@ function pathSegmentPoints(b,x,y,rot){
  const a=(rot||0)*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a);
  if(b.id==='puente'){const pts=[];for(let i=-8;i<=8;i++)pts.push({x:x+ux*i*6,y:y+uy*i*6,kind:b.id,rot:rot||0});return pts} // cruza el río, girable
  const pts=[];for(let i=-3;i<=3;i++)pts.push({x:x+ux*i*5,y:y+uy*i*5,kind:b.id,rot:rot||0});return pts} // tramo de 30 m girable
+function buildLockedReason(b){
+ if(b.cat==='vivienda'&&!S.sedentary)return 'viviendas bloqueadas: sedentarismo con población 150 (ahora '+Math.floor(S.population)+')';
+ if((b.hor||0)>S.horizon)return 'horizonte '+b.era+': conquista o haz socias 5 cuevas para avanzar desde '+currentHorizon();
+ if(b.req&&!S.tech.has(b.req))return 'requiere '+((TECH.find(t=>t.id===b.req)||{}).name||b.req);
+ return ''}
 function buildCheck(b,x,y,rot){
  const fail=reason=>({valid:false,reason});
- if(b.req&&!S.tech.has(b.req))return fail('bloqueado: requiere '+((TECH.find(t=>t.id===b.req)||{}).name||b.req));
+ const lock=buildLockedReason(b);if(lock)return fail('bloqueado: '+lock);
  if(!canAfford(b.cost))return fail('faltan recursos: '+costText(b.cost));
  const r=buildRadius(b);
  if(Math.abs(x)>BOUND-r||Math.abs(y)>BOUND-r)return fail('fuera del territorio');
@@ -1347,6 +1547,7 @@ function buildCheck(b,x,y,rot){
  if(Math.hypot(x,y-4)<r+16)return fail('demasiado cerca de la cueva');
  const blocker=S.nodes.find(n=>n.hp>0&&n.kind!=='animal'&&Math.hypot(n.x-x,n.y-y)<r+(n.copa||3)/2);
  if(blocker)return fail('solar no despejado: hay '+({arbol:'un árbol',roca:'una roca',arbusto:'un arbusto',mineral:'un mineral',cantera:'una cantera',arcilla:'arcilla',arena:'arena',agua_recurso:'un recurso del agua'}[blocker.kind]||blocker.kind));
+ if((S.groups||[]).some(g=>Math.hypot(g.x-x,g.y-y)<r+16))return fail('hay una cueva de otro grupo ahí');
  if(S.buildings.some(o=>Math.hypot(o.x-x,o.y-y)<r+buildRadius(BUILDINGS.find(v=>v.id===o.type)||b)))return fail('ya hay un edificio ahí');
  if(S.pathsBuilt.some(pt=>Math.hypot(pt.x-x,pt.y-y)<r))return fail('hay un camino en el solar');
  return{valid:true,reason:''};
@@ -1389,7 +1590,7 @@ window.clanConfirmBuild=()=>{const pl=S.buildPlacement;if(!pl)return;
  if(!chk.valid){pl.valid=false;pl.reason=chk.reason;log('⛔ No se puede construir ahí: '+chk.reason+'.');renderHUD();return}
  placeBuilding(b,pl.x,pl.y,pl.rot||0);S.buildPlacement=null;renderHUD()};
 window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
- if(b.req&&!S.tech.has(b.req)){log('🔒 '+b.name+' se desbloquea en '+b.era+' con '+((TECH.find(t=>t.id===b.req)||{}).name||b.req)+'.');renderHUD();return}
+ const lock=buildLockedReason(b);if(lock){log('🔒 '+b.name+' ('+b.era+'): '+lock+'.');renderHUD();return}
  if(!canAfford(b.cost)){log('🏗 Faltan recursos para '+b.name+': '+costText(b.cost)+' (en el almacén de la cueva).');renderHUD();return}
  const coarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
  S.buildPlacement={id,x:S.cam.x,y:S.cam.y,rot:0,valid:false,reason:'',confirm:coarse};
@@ -1413,11 +1614,13 @@ window.clanRepair=()=>{if(S.res.madera>=15&&S.res.piedra>=10&&S.cave.hp<S.cave.m
 window.clanReinforce=()=>{if(S.res.piedra>=25&&S.cave.resistance<80){
   S.res.piedra-=25;S.cave.resistance+=10;log('🛡 Cueva reforzada con piedra: resistencia '+S.cave.resistance+'%.')}
  else log('🛡 Reforzar cuesta 25 piedra (máx. 80% de resistencia).');renderCave();renderHUD()};
-function renderCave(){const el=$('#clan-cave-body');if(!el||!S)return;
+function renderCave(){const el=$('#clan-cave-body');if(!el||!S)return;const h=document.querySelector('#clan-cave h2');if(h)h.textContent=S.sedentary?'🏛 Ayuntamiento · habitantes':'🕳 Interior de la cueva · habitantes';
  el.innerHTML=`<label class="clan-field">Nombre del clan
   <input id="clan-name-input" value="${esc(S.clanName)}" maxlength="40" onchange="clanRenameClan(this.value)"></label>
  <div class="clan-cave-hp"><div style="width:${Math.max(0,S.cave.hp/S.cave.maxhp*100)}%"></div></div>
- <p>🕳 Vida de la cueva <b>${Math.max(0,Math.round(S.cave.hp))}/${S.cave.maxhp}</b> · 🛡 Resistencia <b>${S.cave.resistance}%</b> (reduce el daño de fieras y ataques) · 🔥 Fuego ${Math.round(S.fire)}%</p>
+ <p>🌅 Horizonte cultural <b>${currentHorizon()}</b> · 🕳 cuevas conquistadas/socias <b>${S.caveCredits}/5</b> para el próximo horizonte · 👥 población <b>${Math.floor(S.population)}/150</b> ${S.sedentary?'· 🏛 <b>SEDENTARIO</b>: cuevas = ayuntamientos, viviendas desbloqueadas':'para sedentarismo (cuevas → ayuntamientos y viviendas)'} · cuevas vuestras/socias: ${ownedCaveCount()}</p>
+ <div class="clan-orders"><button onclick="clanGroups()">👥 Otros grupos humanos</button></div>
+ <p>${S.sedentary?'🏛 Ayuntamiento':'🕳 Vida de la cueva'} <b>${Math.max(0,Math.round(S.cave.hp))}/${S.cave.maxhp}</b> · 🛡 Resistencia <b>${S.cave.resistance}%</b> (reduce el daño de fieras y ataques) · 🔥 Fuego ${Math.round(S.fire)}%</p>
  <p>🔔 <b>Refugio: ${insideMembers().length}/${CAVE_CAP} dentro</b> (máximo 30). Dentro se mitiga el daño ambiental y los depredadores no devoran; desde dentro infligen <b>3 × miembros dentro = ${caveDefenseDps()} daño/s</b> a las fieras cercanas. Pulsa Esc para cerrar menús.</p>
  <div class="clan-orders"><button onclick="clanRepair()">🛠 Reparar (15🪵 10🪨)</button>
  <button onclick="clanReinforce()">🛡 Reforzar (25🪨)</button>
@@ -1432,9 +1635,13 @@ function renderCave(){const el=$('#clan-cave-body');if(!el||!S)return;
    ${CLAN_ROLES.map(r=>`<option ${r===m.job?'selected':''}>${r}</option>`).join('')}</select></div>`).join('')}</div>`;}
 window.renderCave=renderCave;window.__clanState=()=>S;window.__bagLoad=bagLoad;window.__caveStop=caveStop;window.__goCave=goCave;window.__consumeFromBag=consumeFromBag;
 window.clanTech=()=>{const t=$('#clan-tech');t.style.display='flex';
- $('#clan-tech-list').innerHTML=TECH.map(x=>{const has=S.tech.has(x.id),can=!has&&S.knowledge>=x.cost&&(!x.req||S.tech.has(x.req));
-  return`<button ${can?'':'disabled'} onclick="clanUnlock('${x.id}')">${has?'✅':can?'🔓':'🔒'} <b>${x.name}</b> · ${x.era} · 🧠${x.cost}<br><small>${x.desc}${x.req?' · requiere '+x.req:''}</small></button>`}).join('')};
-window.clanUnlock=id=>{const t=TECH.find(x=>x.id===id);if(t&&S.knowledge>=t.cost){S.knowledge-=t.cost;S.tech.add(id);log('🌳 Conocimiento: '+t.name+' ('+t.era+')');clanTech();renderHUD()}};
+ $('#clan-tech-list').innerHTML=TECH.map(x=>{const has=S.tech.has(x.id),horOk=(x.hor||0)<=S.horizon,can=!has&&horOk&&S.knowledge>=x.cost&&(!x.req||S.tech.has(x.req));
+  return`<button ${can?'':'disabled'} onclick="clanUnlock('${x.id}')">${has?'✅':can?'🔓':'🔒'} <b>${x.name}</b> · ${x.era} · 🧠${x.cost}<br><small>${x.desc}${x.req?' · requiere '+((TECH.find(v=>v.id===x.req)||{}).name||x.req):''}${horOk?'':' · 🔒 horizonte '+x.era+' (5 cuevas conquistadas/socias)'}</small></button>`}).join('')};
+window.clanUnlock=id=>{const t=TECH.find(x=>x.id===id);if(!t||S.tech.has(id))return;
+ if((t.hor||0)>S.horizon){log('🔒 '+t.name+' es del horizonte '+t.era+': conquista o haz socias 5 cuevas para salir de '+currentHorizon()+'.');return}
+ if(t.req&&!S.tech.has(t.req)){log('🔒 '+t.name+' requiere '+((TECH.find(v=>v.id===t.req)||{}).name||t.req)+'.');return}
+ if(S.knowledge<t.cost){log('🧠 Faltan conocimientos para '+t.name+' ('+t.cost+').');return}
+ S.knowledge-=t.cost;S.tech.add(id);log('🌳 Conocimiento: '+t.name+' ('+t.era+')');clanTech();renderHUD()};
 window.clanClose=id=>{document.getElementById(id).style.display='none'};
 window.clanCloseMenus=()=>{let closed=0;
  document.querySelectorAll('.clan-modal').forEach(m=>{if(m.id!=='clan-end'&&m.style.display==='flex'){m.style.display='none';closed++}});
@@ -1512,20 +1719,24 @@ function bindCanvas(){
    let order='descansar';
    // orden según lo tocado: árbol/roca/arbusto/animal/río/cueva
    let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
+   const grp=(S.groups||[]).find(g=>g.discovered&&Math.hypot(g.x-p.x,g.y-p.y)<17);
+   if(grp){clanGroups();log('👥 '+grp.name+' · '+horizonName(grp.horizon)+' · '+relationOf(grp).label+' ('+Math.round(grp.friendship)+'): comercia, cumple misiones o conquista su cueva.')}
    const foe=S.hostiles.find(f=>f.hp>0&&Math.hypot(f.x-p.x,f.y-p.y)<14);
    if(foe){[...S.selected].forEach(id=>{const mm=S.members.find(v=>v.id===id);if(mm){mm.order='atacar';mm.target=foe;mm.inside=false;mm.sheltering=false}});log('👊 ¡A atacar a la fiera! Puños y equipo en mano.')}
    else if(S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r+1.2))order='camino';
    else if(best)order={arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]||'descansar';
    else if(p.x>120)order='agua';else if(Math.hypot(p.x,p.y-4)<17)order='descansar';
    else order=[...S.selected].map(id=>S.members.find(m=>m.id===id)).find(Boolean)?.order||'alimentos';
-   giveOrder([...S.selected],order,p,best);log('👉 Orden: '+order+(best&&best.kind==='arbol'?' · 🌲 árbol de '+best.h.toFixed(0)+' m, 🪵'+Math.ceil(best.hp)+'/'+best.maxhp+' madera':best&&best.kind==='arbusto'?' · 🌿 arbusto pequeño, 🪵'+Math.ceil(best.hp)+'/'+best.maxhp+' madera a mano':'')+' en el punto marcado.');
+   if(!grp){giveOrder([...S.selected],order,p,best);log('👉 Orden: '+order+(best&&best.kind==='arbol'?' · 🌲 árbol de '+best.h.toFixed(0)+' m, 🪵'+Math.ceil(best.hp)+'/'+best.maxhp+' madera':best&&best.kind==='arbusto'?' · 🌿 arbusto pequeño, 🪵'+Math.ceil(best.hp)+'/'+best.maxhp+' madera a mano':'')+' en el punto marcado.')}
   }else if(drag&&drag.box){ // selección múltiple por arrastre
    const x0=Math.min(down.x,e.clientX),x1=Math.max(down.x,e.clientX),y0=Math.min(down.y,e.clientY),y1=Math.max(down.y,e.clientY);
    const sel=alive().filter(m=>{const s=worldToClient(cv,m.x,m.y);return s.x>=x0&&s.x<=x1&&s.y>=y0&&s.y<=y1});
    if(sel.length){S.selected=new Set(sel.map(m=>m.id));if(sel.length===1)openCard(sel[0].id);else window.clanCloseCard();log('👥 '+sel.length+' miembros seleccionados. Clic derecho / toque destino para ordenar.')}
   }else{
    const m=pickMember(p);
-   if(Math.hypot(p.x,p.y-4)<16&&!m){clanCave();log('🕳 Habitantes de la cueva de '+S.clanName+'.')}
+   const grp=(S.groups||[]).find(g=>g.discovered&&Math.hypot(g.x-p.x,g.y-p.y)<17);
+   if(grp&&!m){clanGroups();log('👥 '+grp.name+' · '+horizonName(grp.horizon)+' · '+relationOf(grp).label+' ('+Math.round(grp.friendship)+').')}
+   else if(Math.hypot(p.x,p.y-4)<16&&!m){clanCave();log('🕳 Habitantes de la cueva de '+S.clanName+'.')}
    else if(m){S.selected=new Set([m.id]);openCard(m.id);log('👤 '+m.name+' · '+m.role+' · '+m.job+' · ❤'+Math.round(m.hp)+' · '+actionLabel(m))}
    else if(S.selected.size){ // móvil: toque destino = orden; PC izquierdo en vacío también mueve/ordena suave
     let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
@@ -1559,11 +1770,12 @@ function startClan(biome){
  <div class="clan-zoom-row">${Object.keys(MAP_ZOOMS).map(k=>`<button class="clan-zoom-btn" data-zoom="${k}" onclick="clanMap('${k}')">${MAP_ZOOMS[k].label}</button>`).join('')}</div>
  <canvas id="clan-map-canvas"></canvas><p id="clan-map-info"></p><button onclick="clanClose('clan-map')">Cerrar</button></div></div>
  <div id="clan-cave" class="clan-modal"><div class="clan-panel"><h2>🕳 Interior de la cueva · habitantes</h2><div id="clan-cave-body"></div><button onclick="clanClose('clan-cave')">Cerrar</button></div></div>
- <div id="clan-tech" class="clan-modal"><div class="clan-panel"><h2>🌳 Árbol de conocimiento</h2><p>Piedra Nueva → Mesolítico → Neolítico → Edad de los Metales. Ganas 🧠 trabajando.</p><div id="clan-tech-list"></div><button onclick="clanClose('clan-tech')">Cerrar</button></div></div>
+ <div id="clan-groups" class="clan-modal"><div class="clan-panel"><h2>👥 Otros grupos humanos</h2><div id="clan-groups-body"></div><button onclick="clanClose('clan-groups')">Cerrar</button></div></div>
+ <div id="clan-tech" class="clan-modal"><div class="clan-panel"><h2>🌳 Árbol de conocimiento</h2><p>Horizontes culturales: Paleolítico → Neolítico → Calcolítico → Cobre → Bronce → Hierro → Urbano. Cambias de horizonte con <b>5 cuevas conquistadas o socias</b>. Ganas 🧠 trabajando.</p><div id="clan-tech-list"></div><button onclick="clanClose('clan-tech')">Cerrar</button></div></div>
  <div id="clan-end" class="clan-modal"><div class="clan-panel"><h2>☠ Fin del clan</h2><p id="clan-end-msg"></p><button onclick="location.reload()">Nueva partida</button></div></div>`;
  scr.classList.add('active');revealClan();bindCanvas();renderHUD();requestAnimationFrame(()=>drawMinimap($('#clan-minimap')));
  cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);
- log('🏕 Cuna: '+S.info.name+'. Mapa fijo tipo Tierra, escala en metros.');
+ log('🏕 Cuna: '+S.info.name+' · horizonte '+currentHorizon()+'. Explora: hay otros grupos humanos, como mucho un horizonte por delante. 5 cuevas conquistadas/socias = nuevo horizonte; población 150 = sedentarismo.');
 }
 // CSS
 const css=document.createElement('style');css.textContent=`
@@ -1614,6 +1826,13 @@ const css=document.createElement('style');css.textContent=`
 .clan-field{display:grid;gap:6px;font-weight:bold;margin:8px 0}
 .clan-cave-hp{height:14px;background:#3a2a1c;border-radius:8px;overflow:hidden}
 .clan-cave-hp>div{height:100%;background:linear-gradient(90deg,#b3541e,#e8a24a)}
+.clan-group{background:rgba(255,243,223,.06);border:1px solid rgba(232,180,119,.5);border-radius:14px;padding:11px;margin:9px 0}
+.clan-group-head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.clan-friend{height:12px;background:#3a2a1c;border-radius:8px;overflow:hidden;margin:7px 0 3px}
+.clan-friend>div{height:100%;transition:width .3s}
+.clan-friend-scale{display:flex;justify-content:space-between;gap:4px;font-size:10px;opacity:.85;flex-wrap:wrap}
+.clan-group .clan-orders{flex-wrap:wrap;overflow:visible}
+.clan-group button:disabled{opacity:.45;cursor:not-allowed}
 .clan-map-panel{max-width:920px}.clan-zoom-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .clan-zoom-btn.active{background:#8a5a24!important;outline:2px solid #ffd76a}
 #clan-map-canvas{display:block;width:100%;height:min(58dvh,520px);border-radius:12px;background:#0d2c44}
@@ -1658,6 +1877,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={harvest,bagLoad,reveal,nearestNode,pathSpeedAt,memberSpeed,rotLabel,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
-const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('place'))setTimeout(()=>{S.res.madera+=300;S.res.piedra+=300;clanBuild(q.get('place'));const at=(q.get('placeAt')||'').split(',').map(Number);if(at.length===2&&at.every(Number.isFinite)){S.cam.x=at[0];S.cam.y=at[1];updatePlacement(at[0],at[1]);renderHUD()}},550);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={HORIZONS,currentHorizon,relationOf,discoveredGroups,ownedCaveCount,checkSedentary,addPopulation,advanceHorizon,gainCaveCredit,changeFriendship,buildLockedReason,renderGroups,tickGroups,harvest,bagLoad,reveal,nearestNode,pathSpeedAt,memberSpeed,rotLabel,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
+const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('groups'))setTimeout(()=>{(S.groups||[]).slice(0,3).forEach(g=>{g.discovered=true;reveal(g.x,g.y,55)});clanGroups()},450);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('place'))setTimeout(()=>{S.res.madera+=300;S.res.piedra+=300;clanBuild(q.get('place'));const at=(q.get('placeAt')||'').split(',').map(Number);if(at.length===2&&at.every(Number.isFinite)){S.cam.x=at[0];S.cam.y=at[1];updatePlacement(at[0],at[1]);renderHUD()}},550);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
