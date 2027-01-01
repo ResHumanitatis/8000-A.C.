@@ -25,6 +25,42 @@ const TECH=[
  {id:'cobre',era:'Edad de los Metales',name:'Cobre',cost:40,req:'aldea',desc:'Metalurgia inicial',order:['cobre','⛏ Cobre']},
  {id:'bronce',era:'Edad de los Metales',name:'Bronce',cost:60,req:'cobre',desc:'Herramientas superiores'},
  {id:'rueda',era:'Edad de los Metales',name:'Rueda y carros',cost:55,req:'aldea',desc:'Transporte pesado'}];
+const BUILD_CATS=[['vivienda','🏠 Vivienda'],['caminos','🛤 Caminos'],['talleres','🛠 Talleres'],['servicios','🏺 Servicios'],['militares','🏹 Militares']];
+const BUILDINGS=[
+ {id:'refugio',cat:'vivienda',icon:'⛺',name:'Refugio',era:'Piedra Nueva',cost:{madera:15,piedra:5},desc:'Vivienda inicial · +5 plazas',housing:5},
+ {id:'cabana',cat:'vivienda',icon:'🏠',name:'Cabaña',era:'Neolítico',req:'aldea',cost:{madera:30,piedra:10},desc:'Vivienda de aldea · +8 plazas',housing:8},
+ {id:'casa_piedra',cat:'vivienda',icon:'🏡',name:'Casa de piedra',era:'Neolítico',req:'ceramica',cost:{piedra:45,madera:15,arcilla:10},desc:'Resistente · +12 plazas',housing:12},
+ {id:'centro_urbano',cat:'vivienda',icon:'🏛',name:'Centro urbano',era:'Edad de los Metales',req:'rueda',cost:{madera:120,piedra:120,arcilla:40},desc:'Corazón de la ciudad · +30 plazas',housing:30},
+ {id:'sendero',cat:'caminos',icon:'👣',name:'Sendero',era:'Piedra Nueva',cost:{},desc:'Paso abierto junto a la cueva'},
+ {id:'camino_piedra',cat:'caminos',icon:'🛤',name:'Camino de piedra',era:'Neolítico',req:'aldea',cost:{piedra:30},desc:'Vía firme de la aldea'},
+ {id:'puente',cat:'caminos',icon:'🌉',name:'Puente',era:'Edad de los Metales',req:'rueda',cost:{madera:60,piedra:20},desc:'Cruza el río'},
+ {id:'taller_litico',cat:'talleres',icon:'🪓',name:'Taller lítico',era:'Piedra Nueva',req:'talla',cost:{piedra:15,madera:10},desc:'Herramientas de piedra · +🧠'},
+ {id:'horno',cat:'talleres',icon:'🏺',name:'Horno de cerámica',era:'Neolítico',req:'ceramica',cost:{arcilla:25,piedra:15},desc:'Vasijas y almacén · +🧠'},
+ {id:'fragua_cobre',cat:'talleres',icon:'🔥',name:'Fragua de cobre',era:'Edad de los Metales',req:'cobre',cost:{piedra:40,carbon:10},desc:'Metalurgia inicial · +🧠'},
+ {id:'fragua_bronce',cat:'talleres',icon:'⚒',name:'Fragua de bronce',era:'Edad de los Metales',req:'bronce',cost:{piedra:60,carbon:20,bronce:10},desc:'Herramientas superiores · +🧠'},
+ {id:'almacen',cat:'servicios',icon:'📦',name:'Almacén',era:'Neolítico',req:'ceramica',cost:{madera:25,arcilla:10},desc:'Guarda comida y agua'},
+ {id:'granero',cat:'servicios',icon:'🌾',name:'Granero',era:'Neolítico',req:'cultivo',cost:{madera:40},desc:'Cosecha a resguardo'},
+ {id:'pozo',cat:'servicios',icon:'💧',name:'Pozo',era:'Neolítico',req:'aldea',cost:{piedra:30},desc:'Agua junto a las viviendas · +20 agua'},
+ {id:'mercado',cat:'servicios',icon:'⚖',name:'Mercado',era:'Edad de los Metales',req:'rueda',cost:{madera:60,piedra:30},desc:'Intercambio del centro urbano · +🧠'},
+ {id:'empalizada',cat:'militares',icon:'🪵',name:'Empalizada',era:'Mesolítico',req:'trampas',cost:{madera:40},desc:'Defensa del campamento · +5% resistencia'},
+ {id:'atalaya',cat:'militares',icon:'🗼',name:'Atalaya',era:'Mesolítico',req:'arco',cost:{madera:35,piedra:10},desc:'Vigía: revela el entorno'},
+ {id:'cuartel',cat:'militares',icon:'🛡',name:'Cuartel',era:'Edad de los Metales',req:'bronce',cost:{madera:60,piedra:40},desc:'Defensores organizados · +10% resistencia'}];
+function currentEra(){if(S.tech.has('bronce')||S.tech.has('cobre')||S.tech.has('rueda'))return 'Edad de los Metales';
+ if(S.tech.has('aldea')||S.tech.has('cultivo')||S.tech.has('ceramica')||S.tech.has('domesticacion'))return 'Neolítico';
+ if(S.tech.has('trampas')||S.tech.has('arco'))return 'Mesolítico';return 'Piedra Nueva'}
+function fmtNum(v){v=Math.floor(v);return v>=1000?(v/1000).toFixed(v>=10000?0:1).replace('.',',')+'k':String(v)}
+function visibleResources(){const r=S.res,t=S.tech;
+ const defs=[['comida','🍖','com',1],['agua','💧','agu',1],['madera','🪵','mad',1],['piedra','🪨','pie',1],
+  ['oro','🟡','Au',r.oro>0||t.has('cobre')],['plata','⚪','Ag',r.plata>0],
+  ['hierro','🔩','Fe',r.hierro>0||t.has('cobre')],['carbon','⚫','C',r.carbon>0||t.has('cobre')],
+  ['bronce','🟠','Br',r.bronce>0||t.has('bronce')],
+  ['arcilla','🏺','arc',r.arcilla>0||t.has('ceramica')],['arena','🏖','are',r.arena>0||t.has('aldea')],
+  ['perlas','🦪','per',r.perlas>0],['conchas','🐚','con',r.conchas>0],['juncos','🌾','jun',r.juncos>0]];
+ return defs.filter(d=>d[3]).map(d=>`<span title="${d[0]}">${d[1]}${d[2]} ${fmtNum(r[d[0]]||0)}</span>`).join('')
+  +`<span title="fuego">🔥fue ${Math.round(S.fire)}%</span><span title="conocimiento">🧠sab ${S.knowledge.toFixed(1)}</span>`}
+function costText(cost){const ab={madera:'🪵mad',piedra:'🪨pie',arcilla:'🏺arc',carbon:'⚫C',bronce:'🟠Br',comida:'🍖com',agua:'💧agu'};
+ const e=Object.entries(cost||{});return e.length?e.map(([k,v])=>(ab[k]||k)+' '+v).join(' · '):'sin coste'}
+function canAfford(cost){return Object.entries(cost||{}).every(([k,v])=>(S.res[k]||0)>=v)}
 let S=null,raf=0,last=0,drag=null;
 function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null}}
@@ -80,7 +116,7 @@ function newState(biome){
  for(let i=0;i<38;i++){const y=(R()-.5)*600,x=165+(R()-.5)*52;
   nodes.push({kind:'agua_recurso',subtype:WATERRES[i%4],x,y,h:.5,copa:3,hp:90,maxhp:90,yield:90,respawn:0});}
  members[8].inside=true; // el bebé vive junto al fuego, dentro
- return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30},refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0};
+ return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30},refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0,buildCat:null,ordersOpen:false,housing:30};
 }
 function seasonName(){return['Primavera','Verano','Otoño','Invierno'][((S.season%4)+4)%4]}
 const FOG_CELL=8; // m por celda explorada
@@ -567,6 +603,9 @@ function draw(){
   }else if(e.kind==='casa'){
    diamond(o.x,o.y,7,'rgba(150,118,76,.9)');shadow(o.x,o.y,5.5,.3);
    if(!drawSprite(ctx,'tienda',x,y+3*sc,13*sc,11*sc)){ctx.fillStyle='#8a6238';ctx.fillRect(x-4*sc,y-3*sc,8*sc,6*sc)}
+   if(o.name){ctx.fillStyle='rgba(0,0,0,.62)';const tw=(o.name.length*6.4+22)*dpr;ctx.fillRect(x-tw/2,y-13.2*sc,tw,13*dpr);
+    ctx.fillStyle='#ffe9c4';ctx.font=`bold ${10.5*dpr}px sans-serif`;ctx.textAlign='center';
+    ctx.fillText((o.icon||'🏠')+' '+o.name,x,y-13.2*sc+10*dpr)}
   }else if(e.kind==='fiera'){
    shadow(o.x,o.y,3.4,.3);
    ctx.strokeStyle='rgba(255,60,40,.9)';ctx.lineWidth=2*dpr;
@@ -823,18 +862,26 @@ function renderHUD(){
  const el=$('#clan-hud-main');if(!el)return;
  const sel=[...S.selected].map(id=>S.members.find(m=>m.id===id)).filter(Boolean);
  const resEl=$('#clan-resources');
- if(resEl)resEl.innerHTML=`<b>🏕 Recursos del clan</b><div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span>🟡oro ${Math.floor(S.res.oro||0)}</span><span>⚪plata ${Math.floor(S.res.plata||0)}</span><span>🔩hierro ${Math.floor(S.res.hierro||0)}</span><span>⚫carbón ${Math.floor(S.res.carbon||0)}</span><span>🟠bronce ${Math.floor(S.res.bronce||0)}</span><span>🏺arcilla ${Math.floor(S.res.arcilla||0)}</span><span>🏖arena ${Math.floor(S.res.arena||0)}</span><span>🦪perlas ${Math.floor(S.res.perlas||0)}</span><span>🐚conchas ${Math.floor(S.res.conchas||0)}</span><span>🌾juncos ${Math.floor(S.res.juncos||0)}</span></div>
- <button id="clan-auto-btn" onclick="clanAuto()">${S.auto?'⏸ Automático ON':'▶ Automático'}</button>
- <button id="clan-refuge-btn" onclick="clanRefuge()">${S.refuge?'🔕 Salir del refugio':'🔔 Refugio'} (${insideMembers().length}/${CAVE_CAP})</button>
- <button onclick="clanOrder('explorar')">🧭 Explorar</button>
- <button onclick="clanSound()">${soundOn?'🔊 Mar/gaviotas':'🔇 Mar/gaviotas'}</button>`;
- el.innerHTML=`<div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span class="clan-res-wide">👥 ${alive().length}/11 · 🎒 en bolsas ${Math.round(alive().reduce((a,m)=>a+bagLoad(m),0))} · 🕳❤${Math.max(0,Math.round(S.cave.hp))} 🛡${S.cave.resistance}%</span></div>
- <div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ${m.role} · ❤${Math.round(m.hp)} · 🎒${Math.round(bagLoad(m))}/${BAG_CAP}${bagLoad(m)?' ('+bagText(m)+')':''} · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.inside?'🔔 dentro cueva':m.sheltering?'🔔 a refugiarse':m.returning?'↩ cueva':m.order}</button>`).join(''):'Selecciona un miembro'}</div>
- <div class="clan-orders">${ordersAvailable().map(([id,label])=>`<button onclick="clanOrder('${id}')">${label}</button>`).join('')}
- <button onclick="clanRefuge()">${S.refuge?'🔕 Salir refugio':'🔔 Campana refugio'} ${insideMembers().length}/${CAVE_CAP}</button><button onclick="clanGoCave()">🕳 Ir a la cueva</button><button onclick="clanCave()">👥 Habitantes</button><button onclick="clanTech()">🌳 Conocimiento</button>
- <button onclick="clanAuto()">${S.auto?'⏸ Automático ON':'▶ Automático'}</button>
- <button onclick="clanSpeed()">⏩ x${S.speed}</button><button onclick="clanFire()">🔥 Reavivar</button></div>
- <div class="clan-log">${S.log[0]||''}</div>`;
+ if(resEl)resEl.innerHTML=`<div class="clan-res" title="Solo recursos desbloqueados">${visibleResources()}</div>
+ <div class="clan-top-btns"><button id="clan-auto-btn" onclick="clanAuto()" title="Automático">${S.auto?'⏸ Auto':'▶ Auto'}</button>
+ <button id="clan-refuge-btn" onclick="clanRefuge()" title="Campana de refugio">${S.refuge?'🔕 Salir':'🔔 Refugio'} ${insideMembers().length}/${CAVE_CAP}</button>
+ <button onclick="clanOrder('explorar')" title="Explorar">🧭 Explorar</button>
+ <button onclick="clanOrders()" title="Órdenes del seleccionado">${S.ordersOpen?'✖ Órdenes':'📜 Órdenes'}</button>
+ <button onclick="clanTech()" title="Árbol de conocimiento">🌳 Saber</button>
+ <button onclick="clanSound()" title="Mar y gaviotas">${soundOn?'🔊':'🔇'}</button>
+ <button onclick="clanSpeed()" title="Velocidad">⏩x${S.speed}</button>
+ <button onclick="clanFire()" title="Reavivar fuego">🔥</button></div>
+ ${S.ordersOpen?`<div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ❤${Math.round(m.hp)} · 🎒${Math.round(bagLoad(m))}/${BAG_CAP} · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.inside?'🔔 dentro':m.returning?'↩ cueva':m.order}</button>`).join(''):'Selecciona un miembro (clic izquierdo)'}</div>
+ <div class="clan-orders clan-orders-wrap">${ordersAvailable().map(([id,label])=>`<button onclick="clanOrder('${id}')">${label}</button>`).join('')}</div>`:''}`;
+ const catBtns=BUILD_CATS.map(([id,label])=>`<button class="${S.buildCat===id?'clan-cat-on':''}" onclick="clanBuildCat('${id}')">${label}</button>`).join('');
+ let sub='';
+ if(S.buildCat){const items=BUILDINGS.filter(b=>b.cat===S.buildCat);
+  sub=`<div class="clan-build-sub">${items.map(b=>{const locked=b.req&&!S.tech.has(b.req),afford=canAfford(b.cost);
+   const reqName=b.req?(TECH.find(t=>t.id===b.req)||{}).name||b.req:'';
+   return `<button ${locked||!afford?'disabled':''} onclick="clanBuild('${b.id}')" title="${esc(b.desc)}">${locked?'🔒':b.icon} ${b.name}<small>${locked?b.era+' · requiere '+reqName:costText(b.cost)+' · '+b.desc}</small></button>`}).join('')}
+  ${S.buildCat==='vivienda'?`<span class="clan-housing">🏠 plazas ${alive().length}/${S.housing} · edad: ${currentEra()}</span>`:''}</div>`}
+ el.innerHTML=`<div class="clan-bottom-row"><button class="clan-cave-btn" onclick="clanCave()" title="Interior de la cueva y habitantes">🕳 Cueva ${insideMembers().length}/${CAVE_CAP}</button>${catBtns}</div>
+ ${sub||`<div class="clan-log">🏗 Construcción por edades (${currentEra()}): elige Vivienda, Caminos, Talleres, Servicios o Militares · clic izq. selecciona, der. ordena · ${S.log[0]||''}</div>`}`;
  const clock=$('#clan-clock');
  if(clock){const icons=['🌸','☀️','🍂','❄️'],ll=worldToLonLat(S.cam.x,S.cam.y),wind=windInfo();
   const alt=terrainAlt(S.cam.x,S.cam.y),dep=waterDepth(S.cam.x,S.cam.y);
@@ -920,6 +967,31 @@ window.clanOrder=o=>giveOrder([...S.selected],o);
 window.clanAuto=()=>{S.auto=!S.auto;log(S.auto?'▶ Modo automático: el clan se organiza intentando sobrevivir.':'⏸ Automático apagado: mandas tú, Ancestro.');renderHUD()};
 window.clanSpeed=()=>{S.speed=S.speed===1?5:S.speed===5?20:1;renderHUD()};
 window.clanFire=()=>{if(S.res.madera>=3){S.res.madera-=3;S.fire=100;log('🔥 Fuego reavivado (-3 madera).')}else log('🔥 Sin madera para reavivar.');renderHUD()};
+window.clanOrders=()=>{S.ordersOpen=!S.ordersOpen;renderHUD()};
+window.clanBuildCat=cat=>{S.buildCat=S.buildCat===cat?null:cat;renderHUD()};
+window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
+ if(b.req&&!S.tech.has(b.req)){log('🔒 '+b.name+' se desbloquea en '+b.era+' con '+((TECH.find(t=>t.id===b.req)||{}).name||b.req)+'.');renderHUD();return}
+ if(!canAfford(b.cost)){log('🏗 Faltan recursos para '+b.name+': '+costText(b.cost)+' (en el almacén de la cueva).');renderHUD();return}
+ Object.entries(b.cost||{}).forEach(([k,v])=>S.res[k]-=v);
+ if(b.cat==='caminos'){
+  if(id==='puente'){for(let i=0;i<16;i++)S.pathsBuilt.push({x:118+i*6,y:0})}
+  else{const y=id==='camino_piedra'?34:28;for(let i=0;i<14;i++)S.pathsBuilt.push({x:-6+i*6,y})}
+  S.knowledge+=1;log(b.icon+' '+b.name+' construido: ya se puede cruzar por este paso.');
+ }else{
+  let bx=26,by=34;for(let i=0;i<24;i++){const a=i*2.399,r=30+Math.floor(i/8)*16;
+   const x=Math.cos(a)*r,y=20+Math.sin(a)*r*.75;
+   if(!isWater(x,y)&&!isBlocked(x,y)&&!S.buildings.some(o=>Math.hypot(o.x-x,o.y-y)<15)){bx=x;by=y;break}}
+  S.buildings.push({x:bx,y:by,type:b.id,icon:b.icon,name:b.name});
+  S.nodes.forEach(n=>{if(Math.hypot(n.x-bx,n.y-by)<10){n.built=true;n.respawn=0}});
+  if(b.housing)S.housing+=b.housing;
+  if(b.cat==='talleres'||id==='centro_urbano'||id==='mercado')S.knowledge+=3;
+  if(id==='pozo')S.res.agua+=20;
+  if(id==='empalizada')S.cave.resistance=Math.min(80,S.cave.resistance+5);
+  if(id==='cuartel')S.cave.resistance=Math.min(80,S.cave.resistance+10);
+  if(id==='atalaya')reveal(bx,by,95);
+  log(b.icon+' '+b.name+' construido ('+b.era+'). '+b.desc+'.');
+ }
+ renderHUD()};
 window.clanGoCave=()=>{S.cam.x=0;S.cam.y=24;S.cam.scale=Math.max(S.cam.scale,3.4);log('🕳 Cámara en tu cueva, '+S.clanName+'. Toca la cueva para ver a sus habitantes.');renderHUD()};
 window.clanCave=()=>{$('#clan-cave').style.display='flex';renderCave();renderHUD()};
 function saveIdentity(){localStorage.setItem('clan8000-name',S.clanName);
@@ -964,6 +1036,7 @@ window.clanCloseMenus=()=>{let closed=0;
  document.querySelectorAll('.clan-modal').forEach(m=>{if(m.id!=='clan-end'&&m.style.display==='flex'){m.style.display='none';closed++}});
  const a=$('#clan-alert');if(a&&a.style.display==='block'){a.style.display='none';closed++}
  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(S&&(S.buildCat||S.ordersOpen)){S.buildCat=null;S.ordersOpen=false;closed++}
  if(!closed&&S&&S.selected.size){S.selected.clear();closed++}
  if(S)renderHUD();return closed};
 document.addEventListener('keydown',e=>{
@@ -1096,10 +1169,22 @@ const css=document.createElement('style');css.textContent=`
 .clan-map-panel{max-width:920px}.clan-zoom-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .clan-zoom-btn.active{background:#8a5a24!important;outline:2px solid #ffd76a}
 #clan-map-canvas{display:block;width:100%;height:min(58dvh,520px);border-radius:12px;background:#0d2c44}
-@media(max-width:820px){#clan-resources{width:46vw;box-sizing:border-box;max-width:46vw;padding:6px 7px;max-height:38dvh;overflow:auto}#clan-resources .clan-res{font-size:10.5px}#clan-resources button{min-height:38px;padding:6px 8px;font-size:12px}#clan-clock{left:auto!important;right:8px;transform:none!important;min-width:0!important;width:46vw!important;box-sizing:border-box;padding:6px 7px}.clan-clock-main{font-size:13px}.clan-clock-sub{font-size:10.5px}#clan-hud{grid-template-columns:82px 1fr;gap:7px;padding:7px}#clan-map-btn{width:82px}#clan-map-btn canvas{min-height:56px}#clan-map-canvas{height:52dvh}.clan-res{font-size:12.5px;gap:4px}.clan-res span{padding:2px 7px}.clan-res-wide{display:none}.clan-help{display:none}#clan-hud button{min-height:46px}.clan-clock-main{font-size:15px}#clan-clock{min-width:min(94vw,360px);padding:6px 10px 8px}#clan-alert{top:calc(80px + env(safe-area-inset-top));font-size:13px}}`;
+.clan-top-btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+#clan-resources .clan-top-btns button{min-height:38px;margin:0;padding:6px 9px;font-size:12.5px}
+.clan-orders-wrap{flex-wrap:wrap;overflow:visible;max-height:34dvh;overflow-y:auto}
+#clan-resources .clan-orders button,#clan-resources .clan-chip{min-height:40px;margin:0;font-size:12.5px}
+.clan-bottom-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:thin}
+.clan-cave-btn{outline:2px solid #ffd76a;font-weight:bold}
+.clan-cat-on{background:#8a5a24!important;outline:2px solid #ffd76a}
+.clan-build-sub{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:2px;scrollbar-width:thin;align-items:stretch}
+.clan-build-sub button{display:grid;gap:1px;text-align:left;min-width:148px;white-space:normal!important}
+.clan-build-sub button small{font-size:10.5px;opacity:.88;font-weight:normal}
+.clan-build-sub button:disabled{opacity:.48;cursor:not-allowed}
+.clan-housing{align-self:center;white-space:nowrap;font-size:12.5px;background:rgba(255,243,223,.09);border:1px solid rgba(232,180,119,.45);border-radius:999px;padding:5px 10px}
+@media(max-width:820px){#clan-resources{width:52vw;box-sizing:border-box;max-width:52vw;padding:6px 7px;max-height:38dvh;overflow:auto}#clan-resources .clan-res{font-size:10.5px}#clan-resources button{min-height:38px;padding:6px 8px;font-size:12px}#clan-clock{left:auto!important;right:8px;transform:none!important;min-width:0!important;width:46vw!important;box-sizing:border-box;padding:6px 7px}.clan-clock-main{font-size:13px}.clan-clock-sub{font-size:10.5px}#clan-hud{grid-template-columns:82px 1fr;gap:7px;padding:7px}#clan-map-btn{width:82px}#clan-map-btn canvas{min-height:56px}#clan-map-canvas{height:52dvh}.clan-res{font-size:12.5px;gap:4px}.clan-res span{padding:2px 7px}.clan-res-wide{display:none}.clan-help{display:none}#clan-hud button{min-height:46px}.clan-clock-main{font-size:15px}#clan-clock{min-width:min(94vw,360px);padding:6px 10px 8px}#clan-alert{top:calc(80px + env(safe-area-inset-top));font-size:13px}}`;
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
 window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP};window.clanWeather=setWeather;
-const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600)},300);
+const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
