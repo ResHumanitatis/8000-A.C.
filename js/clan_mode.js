@@ -9,6 +9,9 @@ const ORDERS=[['explorar','🧭 Explorar'],['piedra','⛏ Piedra'],['madera','�
 const CLAN_ROLES=['sin rol','recolector/a','leñador/a','cantero/a','cazador/a','pescador/a','aguador/a','cuidador/a','explorador/a','defensor/a','artesano/a'];
 const ROLE_ORDER={'recolector/a':'alimentos','leñador/a':'madera','cantero/a':'piedra','cazador/a':'cazar','pescador/a':'pescar','aguador/a':'agua','cuidador/a':'descansar','explorador/a':'alimentos','defensor/a':'descansar','artesano/a':'piedra'};
 const SPRITES={};
+const MODEL_CATS=['hombre','mujer','nina','nino','anciana','anciano','bebe'];
+MODEL_CATS.forEach(c=>{for(let i=0;i<10;i++){const n='modelo-'+c+'-'+i,im=new Image();im.onerror=()=>{if(!im.src.endsWith('.svg'))im.src='./public/assets/personajes/'+c+'-'+i+'.svg'};im.src='./public/assets/personajes/'+c+'-'+i+'.webp';SPRITES[n]=im}});
+function modelCat(m){return m.role==='bebé'?'bebe':m.age<13?(m.sex==='F'?'nina':'nino'):m.age>60?(m.sex==='F'?'anciana':'anciano'):(m.sex==='F'?'mujer':'hombre')}
 ['entrada-cueva','pino','roble','roca','arbusto-bayas','ciervo','mamut','lobo','oso','hoguera','jugador-camina','jugador-idle','jugador-recolecta','tienda','montana','cesped-verde'].forEach(n=>{const im=new Image();im.onerror=()=>{if(!im.src.endsWith('.svg'))im.src='./public/assets/anime/'+n+'.svg'};im.src='./public/assets/anime/'+n+'.webp';SPRITES[n]=im});
 function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 const TECH=[
@@ -77,7 +80,7 @@ function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';
  const seed=[...name].reduce((a,c)=>a+c.charCodeAt(0),0),adult=age>=16&&age<60;
  const attrs={fuerza:adult?5+(seed%3):age<13?2:3,agilidad:adult?5+(seed%4):age<13?6:3,resistencia:adult?5+((seed>>2)%3):3,percepcion:4+(seed%4),carisma:4+((seed>>3)%4)};
- return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null,attrs,attrPoints:role==='bebé'?0:5,xp:0,level:1,equip:{arma:'punos',armadura:'ninguna',escudo:'ninguno',arco:'ninguno',baston:'ninguno'},combatCd:0,atkAnim:0,swim:false,drownWarn:0,escapingWater:false}}
+ return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null,attrs,attrPoints:role==='bebé'?0:5,xp:0,level:1,equip:{arma:'punos',armadura:'ninguna',escudo:'ninguno',arco:'ninguno',baston:'ninguno'},combatCd:0,atkAnim:0,swim:false,drownWarn:0,escapingWater:false,model:Math.floor(Math.random()*10)}}
 const BAG_CAP=100; // unidades por bolsa
 function bagLoad(m){return Object.values(m.bag||{}).reduce((a,b)=>a+b,0)}
 function bagText(m){const e=Object.entries(m.bag||{}).filter(([,v])=>v>0);return e.length?e.map(([k,v])=>k+' '+Math.round(v)).join(', '):'vacía'}
@@ -90,7 +93,7 @@ function newState(biome){
   member('Orun','anciano','M',68,-11,12),member('Ima','anciana','F',64,5,17),
   member('Karg','hombre adulto','M',30,-3,22),member('Dun','hombre adulto','M',27,3,22),
   member('Bebé','bebé','F',1,8,19),member('Tilo','niño','M',9,-2,14),member('Luma','niña','F',8,2,14)];
- try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job;if(saved[i].attrs)m.attrs={...m.attrs,...saved[i].attrs};if(saved[i].equip)m.equip={...m.equip,...saved[i].equip};if(Number.isFinite(saved[i].attrPoints))m.attrPoints=saved[i].attrPoints;if(Number.isFinite(saved[i].xp))m.xp=saved[i].xp;if(Number.isFinite(saved[i].level))m.level=saved[i].level;if(saved[i].swim)m.swim=true}})}catch(e){}
+ try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job;if(saved[i].attrs)m.attrs={...m.attrs,...saved[i].attrs};if(saved[i].equip)m.equip={...m.equip,...saved[i].equip};if(Number.isFinite(saved[i].attrPoints))m.attrPoints=saved[i].attrPoints;if(Number.isFinite(saved[i].xp))m.xp=saved[i].xp;if(Number.isFinite(saved[i].level))m.level=saved[i].level;if(saved[i].swim)m.swim=true;if(Number.isInteger(saved[i].model))m.model=Math.max(0,Math.min(9,saved[i].model))}})}catch(e){}
  const nodes=[];
  // Bosques densos: manchas de masa arbórea, no árboles sueltos del tamaño del muñeco
  const clusters=26;
@@ -703,34 +706,24 @@ function draw(){
     if(m.path&&m.path.length){ctx.strokeStyle='rgba(255,215,106,.8)';ctx.setLineDash([5,5]);
      ctx.beginPath();ctx.moveTo(x,y);m.path.forEach(w=>{const[wx,wy]=P(w.x,w.y);ctx.lineTo(wx,wy)});ctx.stroke();ctx.setLineDash([])}}
    const spr=m.state==='go'?'jugador-camina':m.state==='work'?'jugador-recolecta':'jugador-idle';
-   const mh=(m.role==='bebé'?2.2:m.age<13?4.4:6.6)*sc,bob=m.state==='go'?Math.abs(Math.sin(S.time*7+m.x))*0.35*sc:0;
+   const mh=(m.role==='bebé'?4.6:m.age<13?8.2:11.5)*sc,bob=m.state==='go'?Math.abs(Math.sin(S.time*7+m.x))*0.35*sc:0;
    const phase=S.time*9+m.x*2+m.y,swing=m.state==='go'?Math.sin(phase)*1.05*sc:0;
-   if(m.role==='bebé'){ // bebé de verdad: hatillo junto al fuego, cabeza grande, gateo
-    ctx.fillStyle='#d9b48a';ctx.beginPath();ctx.ellipse(x,y-.7*sc,1.5*sc,.85*sc,-.25,0,7);ctx.fill();
-    ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(x+1.25*sc,y-1.25*sc,.78*sc,0,7);ctx.fill();
-    ctx.strokeStyle='#8a5a35';ctx.lineWidth=Math.max(1.4,.22*sc);
-    ctx.beginPath();ctx.moveTo(x-.5*sc,y-.25*sc);ctx.lineTo(x-1.3*sc,y+.25*sc);
-    ctx.moveTo(x+.45*sc,y-.3*sc);ctx.lineTo(x+1.15*sc,y+.3*sc);ctx.stroke();
-    ctx.fillStyle='#fff';ctx.font=`${11*dpr}px sans-serif`;ctx.textAlign='center';
-    ctx.fillText(caregiver()?'👶':'👶⚠ sin cuidadora',x,y-2.8*sc);
-   }else if(m.age<13){ // niño/a: cabeza grande, cuerpo pequeño, piernas que se mueven
-    ctx.strokeStyle='#6b4a2f';ctx.lineWidth=Math.max(2,.34*sc);ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x,y-1.55*sc);ctx.lineTo(x+swing,y+.35*sc);
-    ctx.moveTo(x,y-1.55*sc);ctx.lineTo(x-swing,y+.35*sc);ctx.stroke();
-    ctx.fillStyle=m.sex==='F'?'#d98a68':'#7a9cc6';
-    ctx.beginPath();ctx.ellipse(x,y-2.25*sc,.78*sc,1.0*sc,0,0,7);ctx.fill();
-    ctx.strokeStyle='#e8b48a';ctx.lineWidth=Math.max(1.6,.26*sc);
-    ctx.beginPath();ctx.moveTo(x-.55*sc,y-2.7*sc);ctx.lineTo(x-.55*sc-swing*.7,y-1.65*sc);
-    ctx.moveTo(x+.55*sc,y-2.7*sc);ctx.lineTo(x+.55*sc+swing*.7,y-1.65*sc);ctx.stroke();
-    ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(x,y-3.85*sc,1.02*sc,0,7);ctx.fill();
-    ctx.fillStyle='#2b1c10';ctx.beginPath();ctx.arc(x,y-4.25*sc,1.0*sc,Math.PI,0);ctx.fill();
-   }else{
-    if(!drawSprite(ctx,spr,x,y+.6*sc-bob,mh*.62,mh,m.face<0)){
-     ctx.fillStyle=m.sex==='F'?'#c97b5a':'#7a9cc6';ctx.beginPath();ctx.arc(x,y-.85*sc,.55*sc,0,7);ctx.fill()}
-    if(m.state==='go'){ // piernas visibles moviéndose bajo el sprite
-     ctx.strokeStyle='#4a3520';ctx.lineWidth=Math.max(2.2,.4*sc);ctx.lineCap='round';
-     ctx.beginPath();ctx.moveTo(x-.35*sc,y-.9*sc);ctx.lineTo(x-.35*sc+swing,y+.55*sc);
-     ctx.moveTo(x+.35*sc,y-.9*sc);ctx.lineTo(x+.35*sc-swing,y+.55*sc);ctx.stroke()}
+   {const cat=modelCat(m),im=SPRITES['modelo-'+cat+'-'+(m.model||0)];
+    const walking=m.state==='go',sway=walking?Math.sin(phase)*.07:Math.sin(S.time*2+m.x)*.015;
+    const squash=walking?1+Math.sin(phase*2)*.025:1;
+    if(walking&&m.role!=='bebé'){ctx.strokeStyle='#4a3520';ctx.lineWidth=Math.max(2,.36*sc);ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(x-.35*sc,y-1.0*sc);ctx.lineTo(x-.35*sc+swing,y+.55*sc);
+     ctx.moveTo(x+.35*sc,y-1.0*sc);ctx.lineTo(x+.35*sc-swing,y+.55*sc);ctx.stroke()}
+    if(im&&im.complete&&im.naturalWidth){
+     const h=mh*(m.role==='bebé'?1.35:1),w=h*im.naturalWidth/im.naturalHeight;
+     ctx.save();ctx.translate(x,y+.55*sc-bob);ctx.rotate(sway);if(m.face<0)ctx.scale(-1,1);
+     ctx.drawImage(im,-w/2,-h*squash,w,h*squash);ctx.restore();
+     if(m.role==='bebé'){ctx.fillStyle='#fff';ctx.font=`${11*dpr}px sans-serif`;ctx.textAlign='center';
+      ctx.fillText(caregiver()?'👶':'👶⚠ sin cuidadora',x,y-3.4*sc)}
+    }else if(m.role==='bebé'){
+     ctx.fillStyle='#d9b48a';ctx.beginPath();ctx.ellipse(x,y-.7*sc,1.5*sc,.85*sc,-.25,0,7);ctx.fill();
+     ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(x+1.25*sc,y-1.25*sc,.78*sc,0,7);ctx.fill();
+    }else{ctx.fillStyle=m.sex==='F'?'#c97b5a':'#7a9cc6';ctx.beginPath();ctx.arc(x,y-.85*sc,.55*sc,0,7);ctx.fill()}
    }
    if(m.role!=='bebé'){ // equipo visible + puño al luchar
     const eqIcons=['arma','escudo','arco','baston'].map(sl=>equipItem(m,sl)).filter(it=>it&&it.icon&&it.icon!=='—'&&it.icon!=='✋').map(it=>it.icon).join('');
@@ -1242,9 +1235,9 @@ function renderCard(force){
    return `<button ${isCur||locked||!afford?'disabled':''} class="${isCur?'clan-eq-on':''}" onclick="clanEquip('${m.id}','${slot}','${iid}')" title="${esc(it.name)}${locked?' · requiere '+it.req:''}">${locked?'🔒':it.icon} ${it.name}${Object.keys(it.cost||{}).length?'<small>'+costText(it.cost)+'</small>':''}</button>`}).join('');
   return `<div class="clan-eq-slot"><b>${EQUIP[slot].label}: ${cur.icon} ${cur.name}</b><div class="clan-eq-opts">${opts}</div></div>`}).join('');
  el.innerHTML=`<button class="clan-card-x" onclick="clanCloseCard()" aria-label="Cerrar tarjeta">✖</button>
- <div class="clan-card-head"><span class="clan-card-face">${m.role==='bebé'?'👶':m.age<13?(m.sex==='F'?'👧':'👦'):m.age>60?(m.sex==='F'?'👵':'👴'):(m.sex==='F'?'👩':'🧔')}</span>
+ <div class="clan-card-head"><span class="clan-card-face"><img src="./public/assets/personajes/${modelCat(m)}-${m.model||0}.webp" onerror="this.onerror=null;this.src='./public/assets/personajes/${modelCat(m)}-${m.model||0}.svg'" alt="Modelo ${modelCat(m)} ${(m.model||0)+1} de 10" style="width:54px;height:72px;object-fit:contain"></span>
  <div><b>${esc(m.name)}</b> · ${m.role}, ${m.age} años · Nv ${m.level}<br>
- <span>${m.job} · habilidad: <b>${sk.name} ${sk.level}</b> · XP ${Math.floor(m.xp||0)}</span><br>
+ <span>Modelo ${modelCat(m)} ${(m.model||0)+1}/10 · ${m.job} · habilidad: <b>${sk.name} ${sk.level}</b> · XP ${Math.floor(m.xp||0)}</span><br>
  <span class="clan-card-action">${actionLabel(m)}</span></div></div>
  <div class="clan-card-bars">
   <span>❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp}</span><span>🍖 ${Math.round(m.satiety)}</span><span>💧 ${Math.round(m.thirst)}</span>
@@ -1338,7 +1331,7 @@ window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
 window.clanGoCave=()=>{S.cam.x=0;S.cam.y=24;S.cam.scale=Math.max(S.cam.scale,3.4);log('🕳 Cámara en tu cueva, '+S.clanName+'. Toca la cueva para ver a sus habitantes.');renderHUD()};
 window.clanCave=()=>{$('#clan-cave').style.display='flex';renderCave();renderHUD()};
 function saveIdentity(){localStorage.setItem('clan8000-name',S.clanName);
- localStorage.setItem('clan8000-members',JSON.stringify(S.members.map(m=>({name:m.name,job:m.job,attrs:m.attrs,equip:m.equip,attrPoints:m.attrPoints,xp:m.xp,level:m.level,swim:!!m.swim}))))}
+ localStorage.setItem('clan8000-members',JSON.stringify(S.members.map(m=>({name:m.name,job:m.job,attrs:m.attrs,equip:m.equip,attrPoints:m.attrPoints,xp:m.xp,level:m.level,swim:!!m.swim,model:m.model,modelCat:modelCat(m)}))))}
 window.clanRenameClan=v=>{v=(v||'').trim().slice(0,40);if(v){S.clanName=v;saveIdentity();log('🏕 El clan se llama ahora '+v+'.');renderCave();renderHUD()}};
 window.clanRename=(id,v)=>{const m=S.members.find(x=>x.id===id);v=(v||'').trim().slice(0,24);
  if(m&&v){m.name=v;saveIdentity();log('✏ Nombre cambiado: '+v+' ('+m.role+').');renderHUD()}};
