@@ -1558,6 +1558,28 @@
     .slice-card{padding:16px}
     .house-cell{min-height:52px;font-size:.68rem}
   }
+
+  /* Intro parietal: pinturas y sombras de fuego */
+  #screen-intro{padding:0;overflow:hidden;background:#0b0705}
+  #parietal-stage{position:absolute;inset:0;overflow:hidden;background:#160d07}
+  .parietal-img{position:absolute;inset:-4%;width:108%;height:108%;object-fit:cover;opacity:0;transform:scale(1.04);transition:opacity 1.6s ease,transform 7s ease;filter:sepia(.25) contrast(1.05) brightness(.82)}
+  .parietal-img.active{opacity:1;transform:scale(1.12) translateX(-1.2%)}
+  .parietal-img.pos-left{object-position:22% 50%}.parietal-img.pos-right{object-position:78% 50%}
+  #fire-shadows{position:absolute;inset:-20%;pointer-events:none;mix-blend-mode:multiply;opacity:.85;background:radial-gradient(ellipse at 18% 88%,transparent 0 18%,rgba(0,0,0,.72) 48%),radial-gradient(ellipse at 82% 92%,transparent 0 14%,rgba(0,0,0,.78) 46%),linear-gradient(180deg,rgba(0,0,0,.42),transparent 34%,transparent 58%,rgba(0,0,0,.78));animation:fireFlicker 2.8s ease-in-out infinite alternate}
+  #fire-glow{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(ellipse at 50% 108%,rgba(255,122,26,.55),rgba(184,66,38,.18) 38%,transparent 68%);animation:fireGlow 1.7s ease-in-out infinite alternate}
+  @keyframes fireFlicker{0%{transform:translate(-1.6%,.6%) scale(1.02);opacity:.72}35%{transform:translate(1.2%,-1%) scale(1.05);opacity:.92}70%{transform:translate(-.6%,1.4%) scale(1.03);opacity:.8}100%{transform:translate(1.8%,.2%) scale(1.06);opacity:.95}}
+  @keyframes fireGlow{from{opacity:.45;transform:translateY(2%)}to{opacity:.9;transform:translateY(-1%)}}
+  #intro-content{position:absolute;inset:auto 0 0 0;z-index:5;display:flex;flex-direction:column;align-items:center;gap:12px;padding:22px 20px calc(20px + env(safe-area-inset-bottom));text-align:center}
+  #intro-kicker{font-family:var(--display-font);letter-spacing:5px;color:#e8b477;text-shadow:0 2px 12px #000;font-size:.85rem}
+  #intro-msg{max-width:860px;min-height:4.6em;display:flex;align-items:center;justify-content:center;color:#fff3df;text-shadow:0 3px 16px #000,0 0 34px rgba(0,0,0,.9);font-size:clamp(1.25rem,3.2vw,2rem);line-height:1.45;opacity:1;padding:14px 22px;border-radius:18px 6px;background:linear-gradient(180deg,rgba(10,6,3,.18),rgba(10,6,3,.72));backdrop-filter:blur(2px)}
+  #intro-msg.visible{opacity:1 !important}
+  #intro-dots{display:flex;gap:8px}.intro-dot{width:9px;height:9px;border-radius:50%;background:rgba(255,243,223,.35);border:1px solid rgba(255,243,223,.6)}.intro-dot.active{background:#e8b477;transform:scale(1.35)}
+  #intro-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;z-index:8}
+  #intro-actions button,#btn-skip-intro{min-height:54px;min-width:150px;padding:13px 24px;border:1px solid #e8b477;border-radius:14px 5px;background:rgba(24,15,9,.88);color:#fff3df;font-family:var(--display-font);font-variant:small-caps;letter-spacing:1.5px;font-size:1rem;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.55)}
+  #btn-continue-intro{background:linear-gradient(180deg,#8f3a22,#5f2415)}
+  #save-panel,#shared-panel{position:relative;z-index:9}
+  @media(max-width:820px){#intro-msg{min-height:6.2em;font-size:1.28rem;padding:0 4px}#intro-actions{width:100%}#intro-actions button{flex:1;min-width:132px}#intro-kicker{letter-spacing:3px}}
+  @media(prefers-reduced-motion:reduce){.parietal-img,#fire-shadows,#fire-glow{animation:none;transition:opacity .4s}}
 </style>
 </head>
 <body>
@@ -1565,7 +1587,7 @@
 <div id="global-tooltip"><h4 id="tt-name">Objeto</h4><div class="tt-stats" id="tt-stats">Armadura: 0</div><div class="tt-desc" id="tt-desc">Desc</div></div>
 
 <div id="screen-loading" class="screen"><h1 style="margin-bottom:18px;">8000 A.C.</h1><div class="spinner"></div><div class="loading-text" id="loading-msg">Generando...</div></div>
-<div id="screen-intro" class="screen active"><img class="anime-hero" src="./public/assets/anime/jugador-idle.svg" alt="Superviviente neolítico"><div id="intro-msg" class="cinematic-text"></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><div id="shared-panel"><div id="shared-info"></div><div class="save-row"><button type="button" onclick="acceptSharedPlace()">Ir a ese lugar</button><button type="button" onclick="createAtSharedPlace()">Crear partida allí</button><button type="button" onclick="dismissSharedPlace()">Ignorar enlace</button></div></div><button class="skip-btn" id="btn-skip-intro" onclick="skipIntro()">Saltar Cinemática</button></div>
+<div id="screen-intro" class="screen active"><div id="parietal-stage" aria-hidden="true"><img class="parietal-img" data-scene="0" src="./public/assets/intro/cueva-caza.svg" alt=""><img class="parietal-img pos-right" data-scene="1" src="./public/assets/intro/cueva-caza.svg" alt=""><img class="parietal-img" data-scene="2" src="./public/assets/intro/noche-competencia.svg" alt=""><img class="parietal-img pos-left" data-scene="3" src="./public/assets/intro/noche-competencia.svg" alt=""><img class="parietal-img" data-scene="4" src="./public/assets/intro/gran-ancestro-fuego.svg" alt=""><img class="parietal-img" data-scene="5" src="./public/assets/intro/aldea-camino.svg" alt=""><img class="parietal-img pos-right" data-scene="6" src="./public/assets/intro/aldea-camino.svg" alt=""><div id="fire-glow"></div><div id="fire-shadows"></div></div><div id="intro-content"><div id="intro-kicker">8.000 A.C.</div><div id="intro-msg" class="cinematic-text" aria-live="polite"></div><div id="intro-dots"></div><div id="intro-actions"><button type="button" id="btn-continue-intro" onclick="nextIntroScene()">Continuar</button><button type="button" id="btn-skip-intro" onclick="skipIntro()">Saltar intro</button></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><div id="shared-panel"><div id="shared-info"></div><div class="save-row"><button type="button" onclick="acceptSharedPlace()">Ir a ese lugar</button><button type="button" onclick="createAtSharedPlace()">Crear partida allí</button><button type="button" onclick="dismissSharedPlace()">Ignorar enlace</button></div></div></div></div>
 
 <div id="screen-biome" class="screen">
   <h1>Elige tu Cuna</h1>
@@ -2631,8 +2653,7 @@ function deleteSaveFromIntro() {
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   saveReady = false;
   document.getElementById('save-panel').style.display = 'none';
-  document.getElementById('btn-skip-intro').style.display = '';
-  playCinematic(["Año 8000 a.C. La Tierra no perdona.", "El mundo es vasto e inexplorado.", "Empieza tu leyenda."], 'intro-msg', () => goToScreen('screen-biome'));
+  startParietalIntro();
 }
 function deleteSaveAndRestart() {
   if (!confirm('¿Borrar la partida guardada y volver al inicio?')) return;
@@ -2649,7 +2670,7 @@ function showSavePanel() {
   document.getElementById('save-info').innerText =
     `Partida guardada: ${data.state.name || 'Superviviente'} · ${biomeName} · ${data.inCave ? 'en el abrigo rocoso' : 'en el exterior'}${fecha ? ' · ' + fecha : ''}`;
   panel.style.display = 'flex';
-  document.getElementById('btn-skip-intro').style.display = 'none';
+  const act=document.getElementById('intro-actions'); if(act) act.style.display='none';
   const msg = document.getElementById('intro-msg');
   msg.innerText = 'Tu clan te recuerda.'; msg.classList.add('visible');
   return true;
@@ -2701,10 +2722,38 @@ function playCinematic(txts, elId, next) {
   }
   n();
 }
-function skipIntro() { clearTimeout(cinTimer); if (readSaveRaw()) { showSavePanel(); return; } goToScreen('screen-biome'); }
+const INTRO_SCENES=[
+ 'Corren los años de la piedra nueva, es un tiempo de cambio. Vivíamos en cuevas...',
+ 'El mundo era hostil y complicado; fuera de nuestra cueva, la muerte acechaba. Pero abandonábamos la seguridad por la caza y la recolección.',
+ 'La competencia era feroz, no sólo con otros grupos, sino con la naturaleza. La noche era aún peor.',
+ 'Nos movíamos por todos lados, buscando nuevas presas que cazar, nuevas cuevas que habitar...',
+ 'Pero un día el Gran Ancestro nos iluminó.',
+ 'Dejamos de vagar, buscamos nuevas alianzas, formamos un clan y nuestro hogar. Ahora luchamos por defenderlo, por hacerlo más próspero; aprendimos a cultivar y a domesticar los animales que antes perseguíamos.',
+ 'Ahora empieza tu camino...'
+];
+let introScene=-1, introDone=false;
+function renderIntroScene(){
+  document.querySelectorAll('.parietal-img').forEach((img,i)=>img.classList.toggle('active',i===introScene));
+  const dots=document.getElementById('intro-dots');
+  if(dots && !dots.children.length) INTRO_SCENES.forEach(()=>{const d=document.createElement('span');d.className='intro-dot';dots.appendChild(d);});
+  if(dots) [...dots.children].forEach((d,i)=>d.classList.toggle('active',i===introScene));
+  const msg=document.getElementById('intro-msg'); msg.classList.remove('visible');
+  setTimeout(()=>{ if(!introDone){ msg.innerText=INTRO_SCENES[introScene]; msg.classList.add('visible'); } },120);
+  const btn=document.getElementById('btn-continue-intro');
+  if(btn) btn.innerText = introScene>=INTRO_SCENES.length-1 ? 'Comenzar' : 'Continuar';
+}
+function scheduleIntro(){ clearTimeout(cinTimer); cinTimer=setTimeout(nextIntroScene,6500); }
+function startParietalIntro(){
+  introDone=false; introScene=0;
+  const panel=document.getElementById('save-panel'); if(panel) panel.style.display='none';
+  const act=document.getElementById('intro-actions'); if(act) act.style.display='flex';
+  renderIntroScene(); scheduleIntro();
+}
+function finishIntro(){ if(introDone) return; introDone=true; clearTimeout(cinTimer); if(readSaveRaw()){ showSavePanel(); return; } goToScreen('screen-biome'); }
+function nextIntroScene(){ if(introDone) return; if(introScene>=INTRO_SCENES.length-1){ finishIntro(); return; } introScene++; renderIntroScene(); scheduleIntro(); }
+function skipIntro(){ finishIntro(); }
 function skipOutro() { clearTimeout(cinTimer); triggerLoading('screen-game', 'Cargando: Abrigo Rocoso'); }
-
-if (!showSavePanel()) playCinematic(["Año 8000 a.C. La Tierra no perdona.", "El mundo es vasto e inexplorado.", "Empieza tu leyenda."], 'intro-msg', () => goToScreen('screen-biome'));
+startParietalIntro();
 
 function selectBiome(id) {
   STATE.biome = id;
