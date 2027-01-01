@@ -5,7 +5,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const BIOME_INFO={fluvial:{name:'Tierras Fluviales · Éufrates 36,6°N 38,8°E',short:'Éufrates',lon:38.8,lat:36.6,ground:'#5d6b35',tree:.7},bosque:{name:'Bosque Templado · Cantabria 43,45°N 3,9°O',short:'Cantabria',lon:-3.9,lat:43.45,ground:'#3f5a2e',tree:1.4},arida:{name:'Estepa Árida · Atlas 34°N 6,5°O',short:'Atlas',lon:-6.5,lat:34,ground:'#8a6f3c',tree:.35},tundra:{name:'Tundra Boreal · Beringia 65,6°N 166°O',short:'Beringia',lon:-166,lat:65.6,ground:'#6b7256',tree:.55}};
-const ORDERS=[['explorar','🧭 Explorar'],['piedra','⛏ Piedra'],['madera','🪓 Madera'],['agua','💧 Agua'],['alimentos','🧺 Alimentos'],['cazar','🏹 Cazar'],['pescar','🎣 Pescar'],['mineral','💎 Minerales'],['orilla','🐚 Orilla/agua'],['camino','🛤 Camino'],['descansar','🔥 Descansar']];
+const ORDERS=[['explorar','🧭 Explorar'],['piedra','⛏ Piedra'],['madera','🪓 Madera'],['agua','💧 Agua'],['alimentos','🧺 Alimentos'],['cazar','🏹 Cazar'],['atacar','👊 Atacar/defender'],['pescar','🎣 Pescar'],['mineral','💎 Minerales'],['orilla','🐚 Orilla/agua'],['camino','🛤 Camino'],['descansar','🔥 Descansar']];
 const CLAN_ROLES=['sin rol','recolector/a','leñador/a','cantero/a','cazador/a','pescador/a','aguador/a','cuidador/a','explorador/a','defensor/a','artesano/a'];
 const ROLE_ORDER={'recolector/a':'alimentos','leñador/a':'madera','cantero/a':'piedra','cazador/a':'cazar','pescador/a':'pescar','aguador/a':'agua','cuidador/a':'descansar','explorador/a':'alimentos','defensor/a':'descansar','artesano/a':'piedra'};
 const SPRITES={};
@@ -61,9 +61,21 @@ function visibleResources(){const r=S.res,t=S.tech;
 function costText(cost){const ab={madera:'🪵mad',piedra:'🪨pie',arcilla:'🏺arc',carbon:'⚫C',bronce:'🟠Br',comida:'🍖com',agua:'💧agu'};
  const e=Object.entries(cost||{});return e.length?e.map(([k,v])=>(ab[k]||k)+' '+v).join(' · '):'sin coste'}
 function canAfford(cost){return Object.entries(cost||{}).every(([k,v])=>(S.res[k]||0)>=v)}
-let S=null,raf=0,last=0,drag=null;
+const ATTRS=[['fuerza','💪 Fuerza','daño cuerpo a cuerpo'],['agilidad','🦶 Agilidad','velocidad y bloqueo'],['resistencia','❤ Resistencia','salud máxima'],['percepcion','👁 Percepción','exploración y recolección'],['carisma','🗣 Carisma','cuidados y clan']];
+const EQUIP={
+ arma:{label:'Arma',items:{punos:{icon:'👊',name:'Puños',atk:0,cost:{}},hacha_piedra:{icon:'🪓',name:'Hacha de piedra',atk:6,req:'hacha',cost:{madera:5,piedra:5}},lanza:{icon:'🔱',name:'Lanza',atk:9,req:'trampas',cost:{madera:12,piedra:6}},espada_bronce:{icon:'🗡',name:'Espada de bronce',atk:16,req:'bronce',cost:{bronce:15,madera:5}}}},
+ armadura:{label:'Armadura',items:{ninguna:{icon:'🧥',name:'Sin armadura',def:0,cost:{}},pieles:{icon:'🦌',name:'Armadura de pieles',def:3,cost:{comida:10,madera:5}},cuero:{icon:'🥋',name:'Cuero reforzado',def:6,req:'ceramica',cost:{madera:15,comida:15}},bronce:{icon:'🛡',name:'Coraza de bronce',def:11,req:'bronce',cost:{bronce:20}}}},
+ escudo:{label:'Escudo',items:{ninguno:{icon:'✋',name:'Sin escudo',def:0,block:0,cost:{}},madera:{icon:'🪵',name:'Escudo de madera',def:4,block:.15,cost:{madera:18}},bronce:{icon:'🛡',name:'Escudo de bronce',def:8,block:.25,req:'bronce',cost:{bronce:15,madera:8}}}},
+ arco:{label:'Arco',items:{ninguno:{icon:'—',name:'Sin arco',atk:0,range:0,cost:{}},simple:{icon:'🏹',name:'Arco simple',atk:8,range:26,req:'arco',cost:{madera:15}},compuesto:{icon:'🏹',name:'Arco compuesto',atk:13,range:34,req:'bronce',cost:{madera:25,bronce:5}}}},
+ baston:{label:'Bastón',items:{ninguno:{icon:'—',name:'Sin bastón',atk:0,range:0,cost:{}},chaman:{icon:'🪄',name:'Bastón de chamán',atk:5,range:20,cost:{madera:12,piedra:3}},anciano:{icon:'🦯',name:'Bastón del anciano',atk:8,range:24,req:'ceramica',cost:{madera:20,arcilla:10}}}}
+};
+const SKILL_BY_JOB={'recolector/a':'Recolección','leñador/a':'Tala','cantero/a':'Cantería','cazador/a':'Caza','pescador/a':'Pesca','aguador/a':'Aguada','cuidador/a':'Cuidados','explorador/a':'Exploración','defensor/a':'Defensa','artesano/a':'Artesanía','sin rol':'Supervivencia'};
+let S=null,raf=0,last=0,drag=null,cardMemberId=null,cardRenderAt=0;
 function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null}}
+function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';
+ const seed=[...name].reduce((a,c)=>a+c.charCodeAt(0),0),adult=age>=16&&age<60;
+ const attrs={fuerza:adult?5+(seed%3):age<13?2:3,agilidad:adult?5+(seed%4):age<13?6:3,resistencia:adult?5+((seed>>2)%3):3,percepcion:4+(seed%4),carisma:4+((seed>>3)%4)};
+ return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null,attrs,attrPoints:role==='bebé'?0:5,xp:0,level:1,equip:{arma:'punos',armadura:'ninguna',escudo:'ninguno',arco:'ninguno',baston:'ninguno'},combatCd:0,atkAnim:0}}
 const BAG_CAP=100; // unidades por bolsa
 function bagLoad(m){return Object.values(m.bag||{}).reduce((a,b)=>a+b,0)}
 function bagText(m){const e=Object.entries(m.bag||{}).filter(([,v])=>v>0);return e.length?e.map(([k,v])=>k+' '+Math.round(v)).join(', '):'vacía'}
@@ -76,7 +88,7 @@ function newState(biome){
   member('Orun','anciano','M',68,-11,12),member('Ima','anciana','F',64,5,17),
   member('Karg','hombre adulto','M',30,-3,22),member('Dun','hombre adulto','M',27,3,22),
   member('Bebé','bebé','F',1,8,19),member('Tilo','niño','M',9,-2,14),member('Luma','niña','F',8,2,14)];
- try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job}})}catch(e){}
+ try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job;if(saved[i].attrs)m.attrs={...m.attrs,...saved[i].attrs};if(saved[i].equip)m.equip={...m.equip,...saved[i].equip};if(Number.isFinite(saved[i].attrPoints))m.attrPoints=saved[i].attrPoints;if(Number.isFinite(saved[i].xp))m.xp=saved[i].xp;if(Number.isFinite(saved[i].level))m.level=saved[i].level}})}catch(e){}
  const nodes=[];
  // Bosques densos: manchas de masa arbórea, no árboles sueltos del tamaño del muñeco
  const clusters=26;
@@ -98,7 +110,9 @@ function newState(biome){
  range(-250,215,-40,245,6,4);           // sierra suroeste
  for(let i=nodes.length-1;i>=0;i--)if(mountains.some(mt=>Math.hypot(nodes[i].x-mt.x,nodes[i].y-mt.y)<mt.r*.9))nodes.splice(i,1);
  // río/lago fijo al este, fauna hostil
- for(let i=0;i<16;i++)nodes.push({kind:'animal',x:90+R()*220,y:(R()-.5)*420,h:1.6,copa:3,hp:50,maxhp:50,yield:14,respawn:0,vx:0,vy:0});
+ for(let i=0;i<18;i++){const size=i%5===0?'grande':i%3===0?'pequeno':'mediano';
+  nodes.push({kind:'animal',size,x:70+R()*240,y:(R()-.5)*440,h:size==='grande'?2.7:size==='pequeno'?.85:1.6,copa:size==='grande'?4.5:size==='pequeno'?1.6:3,hp:size==='grande'?110:size==='pequeno'?26:55,maxhp:size==='grande'?110:size==='pequeno'?26:55,yield:size==='grande'?30:size==='pequeno'?7:15,respawn:0,vx:0,vy:0});}
+ for(let i=nodes.length-1;i>=0;i--)if(nodes[i].kind==='animal'&&mountains.some(mt=>Math.hypot(nodes[i].x-mt.x,nodes[i].y-mt.y)<mt.r+3))nodes.splice(i,1);
  // Sin árboles/nodos terrestres en el agua; rastros minerales, canteras, arcilla/arena y recursos del agua
  const inWater=(x,y)=>{const rx=(x-165)/42,ry=y/340;return rx*rx+ry*ry<1};
  for(let i=nodes.length-1;i>=0;i--)if(inWater(nodes[i].x,nodes[i].y))nodes.splice(i,1);
@@ -127,7 +141,7 @@ function isWater(x,y){const rx=(x-165)/42,ry=y/340;return rx*rx+ry*ry<1}
 function terrainAlt(x,y){let alt={fluvial:38,bosque:120,arida:420,tundra:60}[S.biome]||80;
  for(const mt of S.mountains){const d=Math.hypot(x-mt.x,y-mt.y);if(d<mt.r*1.6)alt=Math.max(alt,alt+mt.h*9*(1-d/(mt.r*1.6)))}
  if(isWater(x,y))alt-=4;return Math.round(alt)}
-function waterDepth(x,y){if(!isWater(x,y))return 0;const rx=(x-165)/42;return (2.5*(1-rx*rx)).toFixed(1)}
+function waterDepth(x,y){if(!isWater(x,y))return 0;const rx=(x-165)/42,ry=y/340;const edge=Math.max(0,1-rx*rx-ry*ry);return 2.5*Math.min(1,edge*1.35)} // metros; centro ≈2,5 m, orilla <0,50 m vadeable
 function windInfo(){const base={normal:8,sequia:12,lluvia:22,inundacion:26,nieve:18,frio:24,viento:42,huracan:105,tornado:80,tsunami:35}[S.weather.kind]||8;
  const dirs=['N','NE','E','SE','S','SO','O','NO'];return{kmh:base+Math.round(Math.abs(Math.sin(S.time*.05))*7),dir:dirs[((Math.floor(S.time/47)%8)+8)%8]}}
 function caregiver(){return alive().find(m=>m.job==='cuidador/a'&&m.age>=13&&((m.inside||m.sheltering)||(Math.hypot(m.x-8,m.y-19)<28&&m.order==='descansar'&&!m.returning)))}
@@ -165,45 +179,54 @@ function orderTarget(order,m){
  if(order==='orilla')return nearestNode('agua_recurso',m.x,m.y);
  if(order==='alimentos'||order==='cultivar')return nearestNode('arbusto',m.x,m.y);
  if(order==='cazar'||order==='trampas'||order==='domesticar')return nearestNode('animal',m.x,m.y);
- if(order==='agua'||order==='pescar')return isExplored(150,0)?{x:150,y:0,kind:'rio',hp:999}:null;
+ if(order==='atacar'){let best=null,bd=1e9;for(const f of S.hostiles){if(f.hp<=0)continue;const d=Math.hypot(f.x-m.x,f.y-m.y);if(d<bd){bd=d;best=f}}
+  return best||nearestNode('animal',m.x,m.y)}
+ if(order==='agua'||order==='pescar'){for(const yy of[0,-30,30,-70,70,-120,120])for(const xx of[124,127,130,206,203,200])
+   if(isExplored(xx,yy)&&waterDepth(xx,yy)<.5)return{x:xx,y:yy,kind:'rio',hp:999};return null}
  if(order==='camino')return{x:m.x+30,y:m.y,kind:'camino',hp:999};
  return{x:0,y:15,kind:'cueva',hp:999};
 }
 
 // --- Colisiones y pathfinding A* (montañas/río/cueva impracticables) ---
 const GRID=4,BOUND=320;
-function onBuiltPath(x,y){return S.pathsBuilt.some(p=>Math.hypot(p.x-x,p.y-y)<8)}
-function isBlocked(x,y){
+function onBuiltPath(x,y){return S.pathsBuilt.some(p=>Math.hypot(p.x-x,p.y-y)<5)}
+// who: {kind:'humano'} | {kind:'animal',size:'pequeno'|'mediano'|'grande'} | {kind:'fiera',size:...}
+// Agua: solo se vadea con profundidad <0,50 m; animales pequeños no entran nunca.
+// Montañas: base visual completa impracticable (salvo camino/puente construido).
+function isBlocked(x,y,who){
  if(Math.abs(x)>BOUND||Math.abs(y)>BOUND)return true;
  if(onBuiltPath(x,y))return false;
- for(const mt of S.mountains)if(Math.hypot(x-mt.x,y-mt.y)<mt.r*.82)return true;
- const rx=(x-165)/42,ry=y/340; if(rx*rx+ry*ry<1&&Math.abs(y)>9)return true; // río, vado en y≈0
+ for(const mt of S.mountains)if(Math.hypot(x-mt.x,y-mt.y)<mt.r+1.2)return true;
+ if(isWater(x,y)){
+  if(who&&(who.kind==='animal'||who.kind==='fiera')&&who.size==='pequeno')return true;
+  if(waterDepth(x,y)>=.5)return true;
+ }
  if(Math.hypot(x,y-2)<8.5&&y<10)return true; // roca de la cueva, entrada al sur
  return false;
 }
-function nearestFree(x,y){if(!isBlocked(x,y))return{x,y};
- for(let r=GRID;r<90;r+=GRID)for(let a=0;a<16;a++){const nx=x+Math.cos(a/16*6.283)*r,ny=y+Math.sin(a/16*6.283)*r;if(!isBlocked(nx,ny))return{x:nx,y:ny}}
+function nearestFree(x,y,who){if(!isBlocked(x,y,who))return{x,y};
+ for(let r=2;r<110;r+=2)for(let a=0;a<24;a++){const nx=x+Math.cos(a/24*6.283)*r,ny=y+Math.sin(a/24*6.283)*r;if(!isBlocked(nx,ny,who))return{x:nx,y:ny}}
  return{x:0,y:16};}
-function lineFree(x0,y0,x1,y1){const d=Math.hypot(x1-x0,y1-y0),n=Math.max(1,Math.ceil(d/2));
- for(let i=1;i<n;i++)if(isBlocked(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n))return false;return true}
-function findPath(sx,sy,tx,ty){
- const goal=nearestFree(tx,ty),start=nearestFree(sx,sy);
- if(lineFree(sx,sy,goal.x,goal.y))return[goal];
+function lineFree(x0,y0,x1,y1,who){const d=Math.hypot(x1-x0,y1-y0),n=Math.max(1,Math.ceil(d/1));
+ for(let i=1;i<n;i++)if(isBlocked(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,who))return false;return true}
+function findPath(sx,sy,tx,ty,who){
+ const goal=nearestFree(tx,ty,who),start=nearestFree(sx,sy,who);
+ if(lineFree(sx,sy,goal.x,goal.y,who))return[goal];
  const key=(x,y)=>x+','+y,open=new Map(),came=new Map(),gs=new Map();
  const gx=Math.round(goal.x/GRID),gy=Math.round(goal.y/GRID);
  const h=(x,y)=>Math.hypot(x-gx,y-gy);
  let cur={x:Math.round(start.x/GRID),y:Math.round(start.y/GRID)};
  gs.set(key(cur.x,cur.y),0);open.set(key(cur.x,cur.y),cur);
  let found=null,iter=0;
- while(open.size&&iter++<9000){
+ while(open.size&&iter++<14000){
   let best=null,bf=1e18;
   for(const n of open.values()){const f=(gs.get(key(n.x,n.y))||0)+h(n.x,n.y);if(f<bf){bf=f;best=n}}
   cur=best;open.delete(key(cur.x,cur.y));
   if(Math.abs(cur.x-gx)<=1&&Math.abs(cur.y-gy)<=1){found=cur;break}
   for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
    const nx=cur.x+dx,ny=cur.y+dy;
-   if(isBlocked(nx*GRID,ny*GRID))continue;
-   if(dx&&dy&&(isBlocked((cur.x+dx)*GRID,cur.y*GRID)||isBlocked(cur.x*GRID,(cur.y+dy)*GRID)))continue;
+   if(isBlocked(nx*GRID,ny*GRID,who))continue;
+   if(dx&&dy&&(isBlocked((cur.x+dx)*GRID,cur.y*GRID,who)||isBlocked(cur.x*GRID,(cur.y+dy)*GRID,who)))continue;
    const ng=(gs.get(key(cur.x,cur.y))||0)+Math.hypot(dx,dy);
    if(ng<(gs.get(key(nx,ny))??1e18)){gs.set(key(nx,ny),ng);came.set(key(nx,ny),cur);open.set(key(nx,ny),{x:nx,y:ny})}
   }
@@ -212,16 +235,36 @@ function findPath(sx,sy,tx,ty){
  const pts=[];let c=found;
  while(c){pts.unshift({x:c.x*GRID,y:c.y*GRID});c=came.get(key(c.x,c.y))}
  pts.push(goal);
- // suavizado por línea de vista
  const smooth=[];let from={x:sx,y:sy};
- for(let i=0;i<pts.length;i++){if(i===pts.length-1||!lineFree(from.x,from.y,pts[i+1].x,pts[i+1].y)){smooth.push(pts[i]);from=pts[i]}}
+ for(let i=0;i<pts.length;i++){if(i===pts.length-1||!lineFree(from.x,from.y,pts[i+1].x,pts[i+1].y,who)){smooth.push(pts[i]);from=pts[i]}}
  return smooth;
 }
 function setDestination(m,x,y){
- const path=findPath(m.x,m.y,x,y);
- m.tx=x;m.ty=y;
- if(!path){m.path=[];m.state='idle';log('⛰ '+m.name+' no encuentra paso: la montaña no se atraviesa. Rodea por un puerto o ordena 🛤 Camino sobre la ladera.');return false}
+ const goal=nearestFree(x,y,{kind:'humano'});
+ const path=findPath(m.x,m.y,goal.x,goal.y,{kind:'humano'});
+ m.tx=goal.x;m.ty=goal.y; // destino real alcanzable: nunca dentro de montaña ni agua profunda
+ if(!path){m.path=[];m.state='idle';log('⛰ '+m.name+' no encuentra paso: la montaña no se atraviesa y el agua profunda tampoco. Rodea por un puerto/vado (<0,50 m) o ordena 🛤 Camino.');return false}
  m.path=path;m.state='go';return true;
+}
+// --- Combate, habilidad, equipo y atributos ---
+function equipItem(m,slot){const cat=EQUIP[slot];return cat?cat.items[m.equip[slot]]||Object.values(cat.items)[0]:null}
+function skillOf(m){return{name:SKILL_BY_JOB[m.job]||'Supervivencia',level:1+Math.floor((m.xp||0)/60)}}
+function meleePower(m){return 4+(m.attrs.fuerza||0)*1.1+(equipItem(m,'arma')?.atk||0)+(m.age<13?-2:m.age>60?-1:0)}
+function rangedPower(m){const a=equipItem(m,'arco'),b=equipItem(m,'baston');
+ const best=(a&&a.atk>=(b?.atk||0))?a:b;return best&&best.atk?{atk:best.atk+(m.attrs.percepcion||0)*.5,range:best.range,icon:best.icon}:null}
+function defenseOf(m){return (equipItem(m,'armadura')?.def||0)+(equipItem(m,'escudo')?.def||0)+Math.floor((m.attrs.resistencia||0)/3)}
+function blockChance(m){return Math.min(.6,(equipItem(m,'escudo')?.block||0)+(m.attrs.agilidad||0)*.012)}
+function gainXp(m,amt){if(!m||m.role==='bebé')return;m.xp=(m.xp||0)+amt;
+ const nl=1+Math.floor(m.xp/100);if(nl>m.level){m.level=nl;m.attrPoints+=2;log('⭐ '+m.name+' sube a nivel '+nl+': +2 puntos de atributo (tarjeta del personaje).');renderCard()}}
+function actionLabel(m){
+ if(m.hp<=0)return'☠ muerto/a';
+ if(m.inside)return'🔔 refugiado/a en la cueva';
+ if(m.sheltering)return'🔔 corriendo al refugio';
+ if(m.returning)return'↩ volviendo a la cueva a depositar/comer';
+ if(m.state==='fight')return'👊 luchando a puños/arma';
+ if(m.state==='go')return'🚶 yendo a: '+m.order;
+ if(m.state==='work')return'🛠 trabajando: '+m.order;
+ return m.order==='descansar'?'🔥 descansando junto al fuego':'💤 en espera ('+m.order+')';
 }
 function giveOrder(ids,order,point){
  ids.forEach(id=>{const m=S.members.find(v=>v.id===id);if(!m||m.hp<=0)return;
@@ -238,6 +281,7 @@ function giveOrder(ids,order,point){
   const idx=ids.indexOf(id),ang=idx*2.4,off=ids.length>1?3.2:0;
   let dx=t?t.x+Math.cos(ang)*off:0,dy=t?t.y+Math.sin(ang)*off:15;
   if(order==='camino'&&point){m.buildPoint={x:point.x,y:point.y};const f=nearestFree(point.x,point.y);dx=f.x;dy=f.y}
+  if(order==='atacar'&&t){dx=t.x;dy=t.y}
   if(t&&(t.kind==='arbol'||t.kind==='roca'||t.kind==='arbusto')){const d=Math.hypot(dx-m.x,dy-m.y)||1;dx-= (dx-m.x)/d*1.6;dy-=(dy-m.y)/d*1.6}
   setDestination(m,dx,dy);
   if((m.age<13)&&order!=='descansar')log('⚠ '+m.name+' sale solo/a: el bosque es hostil para un niño.');
@@ -507,7 +551,7 @@ function draw(){
   ctx.fillStyle='rgba(20,50,35,.28)';ctx.beginPath();ctx.ellipse(rx2,ry2+8*dpr,10*dpr,18*dpr,0,0,7);ctx.fill()}
  ctx.restore();
  {const[x,y]=P(150,-14);ctx.fillStyle='rgba(255,255,255,.85)';ctx.font=`${12*dpr}px sans-serif`;ctx.textAlign='center';
-  ctx.fillText('💧 río/mar · vado · prof. '+waterDepth(165,0)+' m',x,y)}
+  ctx.fillText('💧 río/mar · vado <0,50 m · centro '+waterDepth(165,0).toFixed(1)+' m',x,y)}
  // caminos construidos: losas de tierra en rombo
  for(const p of S.pathsBuilt)diamond(p.x,p.y,4.6,'rgba(178,140,90,.9)');
  // entidades ordenadas por profundidad isométrica (x+y): lo de delante tapa lo de detrás
@@ -651,6 +695,15 @@ function draw(){
      ctx.beginPath();ctx.moveTo(x-.35*sc,y-.9*sc);ctx.lineTo(x-.35*sc+swing,y+.55*sc);
      ctx.moveTo(x+.35*sc,y-.9*sc);ctx.lineTo(x+.35*sc-swing,y+.55*sc);ctx.stroke()}
    }
+   if(m.role!=='bebé'){ // equipo visible + puño al luchar
+    const eqIcons=['arma','escudo','arco','baston'].map(sl=>equipItem(m,sl)).filter(it=>it&&it.icon&&it.icon!=='—'&&it.icon!=='✋').map(it=>it.icon).join('');
+    if(eqIcons){ctx.font=`${11*dpr}px sans-serif`;ctx.textAlign='center';ctx.fillText(eqIcons,x+2.6*sc,y-2.2*sc)}
+    if(m.state==='fight'){const punch=Math.sin(S.time*14)*1.1*sc;
+     ctx.strokeStyle='#e8b48a';ctx.lineWidth=Math.max(2.4,.42*sc);ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(x,y-3.4*sc);ctx.lineTo(x+m.face*(2.2*sc+punch),y-3.1*sc);ctx.stroke();
+     ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(x+m.face*(2.5*sc+punch),y-3.1*sc,.62*sc,0,7);ctx.fill();
+     ctx.fillStyle='#ffd76a';ctx.font=`bold ${12*dpr}px sans-serif`;ctx.fillText('💥',x+m.face*3.4*sc,y-4.2*sc)}
+   }
    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x-15*dpr,y-mh-8*dpr,30*dpr,4.5*dpr);
    ctx.fillStyle=m.hp>50?'#7ee787':m.hp>25?'#ffd76a':'#ff7b72';
    ctx.fillRect(x-15*dpr,y-mh-8*dpr,30*dpr*Math.max(0,m.hp/m.maxhp),4.5*dpr);
@@ -667,7 +720,7 @@ function draw(){
     ok=drawSprite(ctx,n.h>15?'pino':'roble',x,y+1*sc,n.copa*1.5*sc,n.h*1.25*sc);}
    else if(n.kind==='roca')ok=drawSprite(ctx,'roca',x,y+1*sc,n.copa*2.2*sc,n.copa*1.7*sc);
    else if(n.kind==='arbusto')ok=drawSprite(ctx,'arbusto-bayas',x,y+1*sc,n.copa*2*sc,n.copa*1.6*sc);
-   else if(n.kind==='animal')ok=drawSprite(ctx,n.h>1.8?'mamut':'ciervo',x,y+1*sc,8.5*sc,7*sc,Math.sin(S.time*.13+n.y)<0);
+   else if(n.kind==='animal'){const big=n.size==='grande',small=n.size==='pequeno';ok=drawSprite(ctx,big?'mamut':'ciervo',x,y+1*sc,(big?11:small?4.6:8.5)*sc,(big?9:small?3.8:7)*sc,Math.sin(S.time*.13+n.y)<0)}
    else if(['mineral','cantera','arcilla','arena','agua_recurso'].includes(n.kind)){
     const icons={oro:'🟡',plata:'⚪',hierro:'🔩',carbon:'⚫',bronce:'🟠',arcilla:'🏺',arena:'🏖',perlas:'🦪',conchas:'🐚',juncos:'🌾',peces:'🐟'};
     const label=n.kind==='cantera'?'⛏ cantera '+n.mineral:n.kind==='mineral'?icons[n.mineral]+' '+n.mineral:n.kind==='agua_recurso'?icons[n.subtype]+' '+n.subtype:icons[n.kind]+' '+n.kind;
@@ -744,14 +797,34 @@ function tick(dt){
  for(const m of S.members){if(m.hp<=0)continue;
   if(m.inside){m.state='idle';if(S.fire>0)m.hp=Math.min(m.maxhp,m.hp+dt*.35);continue}
   if(m.sick>0){m.sick-=dt;m.hp-=dt*.15}
+  m.combatCd=Math.max(0,(m.combatCd||0)-dt);m.atkAnim=Math.max(0,(m.atkAnim||0)-dt*3);
+  // Atacar y defenderse: puños por defecto, arma/arco/bastón si equipados.
+  {let foe=null,fd=1e9;
+   for(const f of S.hostiles){if(f.hp<=0)continue;const d=Math.hypot(f.x-m.x,f.y-m.y);if(d<fd){fd=d;foe=f}}
+   const ordered=m.order==='atacar'&&m.target&&m.target.hp>0;
+   if(ordered&&S.hostiles.includes(m.target)){foe=m.target;fd=Math.hypot(foe.x-m.x,foe.y-m.y)}
+   const aggro=m.job==='defensor/a'?30:m.age<13?9:16;
+   if(foe&&m.role!=='bebé'&&(ordered||fd<aggro)&&!m.returning&&!m.sheltering){
+    const rp=rangedPower(m),range=rp&&fd>3.2?rp.range:2.6;
+    m.face=foe.x<m.x?-1:1;
+    if(fd<=range){m.state='fight';m.path=[];
+     const dps=rp&&fd>3.2?rp.atk:meleePower(m);
+     foe.hp-=dps*dt;m.atkAnim=1;
+     if(foe.hp<=0&&!foe.deadLogged){foe.deadLogged=true;gainXp(m,22);
+      log((rp&&fd>3.2?rp.icon+' ':'👊 ')+m.name+' abate a la fiera '+(rp&&fd>3.2?'a distancia':'a puños/arma')+'.')}
+     continue}
+    if(m.combatCd<=0){m.combatCd=.8;setDestination(m,foe.x,foe.y)}
+    // sigue al movimiento normal hacia la fiera
+   }else if(m.state==='fight')m.state='idle';
+  }
   if(m.path&&m.path.length){const w=m.path[0];if(Math.hypot(w.x-m.x,w.y-m.y)<1.4)m.path.shift()}
   const dest=(m.path&&m.path[0])||{x:m.tx,y:m.ty};
   const dx=dest.x-m.x,dy=dest.y-m.y,d=Math.hypot(dx,dy);
-  const speed=(m.age<13?3.2:m.age>60?2.2:4.2)*weatherSpeed(); // m/s, clima incluido
+  const speed=(m.age<13?3.2:m.age>60?2.2:4.2)*(1+(m.attrs.agilidad||0)*.015)*(isWater(m.x,m.y)?.55:1)*weatherSpeed(); // m/s, agilidad y vadeo incluidos
   if(d>1.0&&m.state==='go'){m.face=dx<0?-1:1;
    let nx=m.x+dx/d*speed*dt,ny=m.y+dy/d*speed*dt;
-   if(isBlocked(nx,ny)){if(!isBlocked(nx,m.y))ny=m.y;else if(!isBlocked(m.x,ny))nx=m.x;else{nx=m.x;ny=m.y;
-     const rp=findPath(m.x,m.y,m.tx,m.ty);if(rp)m.path=rp}}
+   if(isBlocked(nx,ny,{kind:'humano'})){if(!isBlocked(nx,m.y,{kind:'humano'}))ny=m.y;else if(!isBlocked(m.x,ny,{kind:'humano'}))nx=m.x;else{nx=m.x;ny=m.y;
+     const rp=findPath(m.x,m.y,m.tx,m.ty,{kind:'humano'});if(rp)m.path=rp}}
    m.x=nx;m.y=ny;risk(m,dt);if(m.sheltering&&Math.hypot(m.x,m.y-15)<9)enterCave(m)}
   else if(m.sheltering){enterCave(m)}
   else if(m.returning&&Math.hypot(m.x,m.y-15)<12){caveStop(m)}
@@ -760,39 +833,78 @@ function tick(dt){
     if(t&&t.kind==='explorar')setDestination(m,t.x,t.y);else{m.order='descansar';log('🧭 '+m.name+' ha explorado todo lo alcanzable.')}
     continue}
    m.state='work';m.work+=dt*weatherWork();risk(m,dt*.6);
-   const need=m.order==='camino'?12:m.order==='madera'?7:m.order==='cazar'?10:6;
+   const need=m.order==='camino'?12:m.order==='madera'?7:(m.order==='cazar'||m.order==='atacar')?3:6;
    if(m.work>=need){m.work=0;harvest(m)}
   }else if(m.returning){if(Math.hypot(m.x,m.y-15)<12)caveStop(m);else setDestination(m,0,15)}
   else{m.state='idle';if(S.fire>0&&m.satiety>20&&m.thirst>20)m.hp=Math.min(m.maxhp,m.hp+dt*.25)}
  }
  // animales vagan
- for(const n of S.nodes)if(n.kind==='animal'&&n.hp>0){const nx=n.x+Math.sin(S.time*.13+n.y)*dt*.7,ny=n.y+Math.cos(S.time*.11+n.x)*dt*.7;if(!isBlocked(nx,ny)){n.x=nx;n.y=ny}}
+ for(const n of S.nodes)if(n.kind==='animal'&&n.hp>0){
+  let vx=Math.sin(S.time*.13+n.y)*.7,vy=Math.cos(S.time*.11+n.x)*.7;
+  const hunter=alive().find(m=>!m.inside&&(m.order==='cazar'||m.order==='atacar')&&Math.hypot(m.x-n.x,m.y-n.y)<13);
+  if(hunter){const d=Math.hypot(n.x-hunter.x,n.y-hunter.y)||1;vx=(n.x-hunter.x)/d*2.4;vy=(n.y-hunter.y)/d*2.4}
+  const who={kind:'animal',size:n.size||'mediano'};
+  const nx=n.x+vx*dt,ny=n.y+vy*dt;
+  if(!isBlocked(nx,ny,who)){n.x=nx;n.y=ny}
+  else if(!isBlocked(nx,n.y,who))n.x=nx;
+  else if(!isBlocked(n.x,ny,who))n.y=ny;
+  // si un respawn lo dejó en agua profunda/montaña, sale al punto libre más cercano
+  if(isBlocked(n.x,n.y,who)){const f=nearestFree(n.x,n.y,who);n.x=f.x;n.y=f.y}
+ }
  // separación: los muñecos no se solapan/colisionan entre sí
  const liv=alive();
  for(let i=0;i<liv.length;i++)for(let j=i+1;j<liv.length;j++){const a=liv[i],b=liv[j];
   let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
   if(d<1.5){if(d<.01){dx=Math.random()-.5;dy=Math.random()-.5;d=Math.hypot(dx,dy)}
    const push=(1.5-d)/2;const ax=a.x-dx/d*push,ay=a.y-dy/d*push,bx=b.x+dx/d*push,by=b.y+dy/d*push;
-   if(!isBlocked(ax,ay)){a.x=ax;a.y=ay}if(!isBlocked(bx,by)){b.x=bx;b.y=by}}}
+   if(!isBlocked(ax,ay,{kind:'humano'})){a.x=ax;a.y=ay}if(!isBlocked(bx,by,{kind:'humano'})){b.x=bx;b.y=by}}}
  // fieras que atacan la cueva: vida y resistencia de la cueva
  S.raidTimer-=dt;
  if(S.raidTimer<=0){S.raidTimer=240+Math.random()*180;const a=Math.random()*6.283;
-  S.hostiles.push({x:Math.cos(a)*150,y:Math.sin(a)*150,hp:70,maxhp:70,kind:Math.random()<.5?'lobo':'oso',atk:0});
+  {const kind=Math.random()<.5?'lobo':'oso';const sp=nearestFree(Math.cos(a)*150,Math.sin(a)*150,{kind:'fiera',size:kind==='oso'?'grande':'pequeno'});
+   S.hostiles.push({x:sp.x,y:sp.y,hp:70,maxhp:70,kind,size:kind==='oso'?'grande':'pequeno',atk:0,path:[],repath:0});}
   log('🐺 ¡Una fiera se acerca a la cueva! Los defensores la frenan; la cueva resiste.')}
  for(const f of S.hostiles){if(f.hp<=0)continue;
-  const defenders=alive().filter(m=>!m.inside&&m.job==='defensor/a'&&Math.hypot(m.x-f.x,m.y-f.y)<26);
-  defenders.forEach(m=>{f.hp-=dt*7;if(Math.random()<dt*.02)m.hp-=3});
+  const who={kind:'fiera',size:f.size||(f.kind==='oso'?'grande':'pequeno')};
   // Desde dentro de la cueva infligen daño multiplicado por el nº de miembros dentro
   const insideN=insideMembers().filter(m=>m.role!=='bebé').length;
   if(insideN>0&&Math.hypot(f.x,f.y-4)<58){const dps=caveDefenseDps();f.hp-=dps*dt;
    f.defLog=(f.defLog||0)-dt;
    if(f.defLog<=0){f.defLog=6;log('🏹 Defensa desde la cueva: '+insideN+' dentro × 3 = '+dps+' daño/s contra la fiera.')}}
-  const d=Math.hypot(f.x,f.y-4);
-  if(d>17){const nx=f.x-f.x/d*3.4*dt,ny=f.y-(f.y-4)/d*3.4*dt;if(!isBlocked(nx,ny)){f.x=nx;f.y=ny}}
-  else{f.atk+=dt;if(f.atk>=1){f.atk=0;const dmg=Math.max(1,Math.round(7*(1-S.cave.resistance/100)));
-   S.cave.hp-=dmg;log('🕳 La fiera golpea la cueva: -'+dmg+' vida (resistencia '+S.cave.resistance+'%). Vida cueva '+Math.max(0,Math.round(S.cave.hp))+'/'+S.cave.maxhp);
-   if(S.cave.hp<=0)checkEnd();}}
-  if(f.hp<=0){S.res.comida+=10;log('🏹 Fiera abatida junto a la cueva: +10 comida.')}}
+  if(f.hp<=0){if(!f.deadLogged){f.deadLogged=true;S.res.comida+=10;log('🏹 Fiera abatida: +10 comida.')}continue}
+  // La fiera caza al miembro de fuera más cercano; si no, va a la cueva.
+  // Respeta montaña y agua: lobo (pequeño) no entra al agua, oso vadea <0,50 m.
+  let prey=null,pd=1e9;
+  for(const m of alive()){if(m.inside||m.role==='bebé')continue;const d=Math.hypot(m.x-f.x,m.y-f.y);if(d<pd){pd=d;prey=m}}
+  const huntPrey=prey&&pd<42;
+  const tx=huntPrey?prey.x:0,ty=huntPrey?prey.y:4,td=huntPrey?pd:Math.hypot(f.x,f.y-4);
+  const reach=huntPrey?2.3:17;
+  if(td>reach){
+   f.repath=(f.repath||0)-dt;
+   if(!f.path||!f.path.length||f.repath<=0){f.repath=1.2;f.path=findPath(f.x,f.y,tx,ty,who)||[]}
+   const w=f.path[0]||{x:tx,y:ty};
+   if(Math.hypot(w.x-f.x,w.y-f.y)<1.6)f.path.shift();
+   const dx=w.x-f.x,dy=w.y-f.y,d=Math.hypot(dx,dy)||1;
+   const nx=f.x+dx/d*3.4*dt,ny=f.y+dy/d*3.4*dt;
+   if(!isBlocked(nx,ny,who)){f.x=nx;f.y=ny}
+   else if(!isBlocked(nx,f.y,who))f.x=nx;
+   else if(!isBlocked(f.x,ny,who))f.y=ny;
+   else f.path=[];
+  }else{
+   f.atk+=dt;
+   if(f.atk>=1){f.atk=0;
+    if(huntPrey&&prey.hp>0){
+     if(Math.random()<blockChance(prey))log('🛡 '+prey.name+' bloquea el ataque de la fiera con su escudo/agilidad.');
+     else{const dmg=Math.max(1,Math.round((f.kind==='oso'?13:9)-defenseOf(prey)));
+      prey.hp-=dmg;log('🐺 La fiera hiere a '+prey.name+': -'+dmg+' salud (defensa '+defenseOf(prey)+'). '+(prey.hp<=0?'☠ Ha muerto.':'Se defiende a '+(equipItem(prey,'arma')?.icon||'👊')+'.'))}
+    }else{
+     const dmg=Math.max(1,Math.round(7*(1-S.cave.resistance/100)));
+     S.cave.hp-=dmg;log('🕳 La fiera golpea la cueva: -'+dmg+' vida (resistencia '+S.cave.resistance+'%). Vida cueva '+Math.max(0,Math.round(S.cave.hp))+'/'+S.cave.maxhp);
+     if(S.cave.hp<=0)checkEnd();
+    }
+   }
+  }
+ }
  S.hostiles=S.hostiles.filter(f=>f.hp>0);
  tickWeather(dt);
  S.revealTimer+=dt;if(S.revealTimer>.4){S.revealTimer=0;revealClan()}
@@ -801,7 +913,7 @@ function tick(dt){
 }
 function harvest(m){
  const mult=(S.tech.has('talla')?1.5:1);
- const gain=(res,amt)=>{const put=addToBag(m,res,amt);S.knowledge+=.35;
+ const gain=(res,amt)=>{const put=addToBag(m,res,amt);S.knowledge+=.35;gainXp(m,4);
   if(put<amt)log('🎒 Bolsa de '+m.name+' llena ('+BAG_CAP+'/'+BAG_CAP+'): vuelve a depositar a la cueva.');
   if(bagLoad(m)>=BAG_CAP&&!m.returning)goCave(m,'bolsa');};
  switch(m.order){
@@ -823,14 +935,15 @@ function harvest(m){
   case 'agua':gain('agua',8);break;
   case 'pescar':gain('comida',S.tech.has('anzuelo')?9:4);break;
   case 'alimentos':case 'cultivar':{const t=m.target;if(t)t.hp-=10;gain('comida',m.order==='cultivar'?10:6);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
-  case 'cazar':case 'trampas':case 'domesticar':{const t=m.target;if(t){t.hp-=(S.tech.has('arco')?34:18);
+  case 'cazar':case 'atacar':case 'trampas':case 'domesticar':{const t=m.target;if(t&&S.hostiles.includes(t)){t.hp-=meleePower(m)*2;if(t.hp<=0&&!t.deadLogged){t.deadLogged=true;gainXp(m,22);log('👊 '+m.name+' abate a la fiera a puños/arma.')}break}
+    if(t){const rp=rangedPower(m);t.hp-=Math.round((rp?rp.atk+18:meleePower(m)*2)*(m.order==='trampas'?1.3:1));gainXp(m,6);
     if(Math.random()<.12&&m.order==='cazar'){m.hp-=12;log('🦌 '+m.name+' resulta herido cazando.')}
     if(t.hp<=0){gain('comida',t.yield);t.respawn=300;log('🏹 Presa cobrada: +'+t.yield+' comida a la bolsa de '+m.name+'.');m.target=nearestNode('animal',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
   case 'construir':{if(S.res.madera>=20&&S.res.piedra>=10){S.res.madera-=20;S.res.piedra-=10;const b={x:m.x+8,y:m.y};S.buildings.push(b);
     S.nodes.forEach(n=>{if(Math.hypot(n.x-b.x,n.y-b.y)<10){n.built=true;n.respawn=0}});log('🏠 Cabaña construida: el terreno ocupado ya no rebrota.')}else log('🏠 Faltan 20 madera y 10 piedra en el almacén de la cueva (deposita tu bolsa primero).');m.order='descansar';break}
   case 'camino':{const bp=m.buildPoint||{x:m.x,y:m.y};
     const dx=bp.x-m.x,dy=bp.y-m.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
-    for(let i=0;i<10;i++)S.pathsBuilt.push({x:m.x+ux*i*6,y:m.y+uy*i*6});
+    for(let i=0;i<10;i++){const px=m.x+ux*i*6,py=m.y+uy*i*6;if(waterDepth(px,py)<.5)S.pathsBuilt.push({x:px,y:py})} // camino no crea vado en agua profunda: para eso, puente
     S.knowledge+=1;log('🛤 Camino abierto por '+m.name+': ya se puede cruzar por este paso.');
     m.order='descansar';m.buildPoint=null;break}
   default:gain('comida',2);
@@ -886,12 +999,63 @@ function renderHUD(){
  if(clock){const icons=['🌸','☀️','🍂','❄️'],ll=worldToLonLat(S.cam.x,S.cam.y),wind=windInfo();
   const alt=terrainAlt(S.cam.x,S.cam.y),dep=waterDepth(S.cam.x,S.cam.y);
   clock.innerHTML=`<div class="clan-clock-main">${icons[((S.season%4)+4)%4]} <b>${seasonName()}</b> · Año ${S.year} <span class="clan-temp">${temperature()}°C</span></div>
-  <div class="clan-clock-sub">${weatherLabel().icon} ${weatherLabel().label} · 💨 viento ${wind.dir} ${wind.kmh} km/h · ⛰ altitud ${alt} m${dep?' · 💧 profundidad '+dep+' m':''} · 📍 lat ${ll.lat.toFixed(3)}°</div>
+  <div class="clan-clock-sub">${weatherLabel().icon} ${weatherLabel().label} · 💨 viento ${wind.dir} ${wind.kmh} km/h · ⛰ altitud ${alt} m${dep?' · 💧 profundidad '+dep.toFixed(2).replace('.',',')+' m':''} · 📍 lat ${ll.lat.toFixed(3)}°</div>
   <div class="clan-clock-sub">${esc(S.clanName)} · ${S.info.short}</div>`}
  if($('#clan-cave')&&$('#clan-cave').style.display==='flex'&&document.activeElement.tagName!=='INPUT')renderCave();
+ renderCard(false);
 }
 const MAP_ZOOMS={local:{label:'Local',span:0.0045,desc:'≈450 m · tu territorio explorado'},regional:{label:'Regional',span:1.4,desc:'≈150 km · la región de la cuna'},continental:{label:'Continental',span:48,desc:'≈5.000 km · el continente'},global:{label:'Global',span:360,desc:'Planeta completo fijo · 40.075 km'}};
 function worldToLonLat(x,y){const c=Math.max(.2,Math.cos(S.info.lat*Math.PI/180));return{lon:S.info.lon+x/(111320*c),lat:S.info.lat-y/110570}}
+function drawMinimap(cv){
+ // El minimapa refleja lo que se ve en pantalla: misma proyección isométrica,
+ // mismo encuadre de cámara, niebla incluida. Clic abre el mapa grande por zooms.
+ if(!cv||!S)return;const ctx=cv.getContext('2d');
+ const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
+ if(!W||!H)return;
+ const main=$('#clan-canvas');
+ const mw=main?main.clientWidth:1280,mh=main?main.clientHeight:800;
+ const k=Math.min(W/mw,H/mh); // escala pantalla -> minimapa
+ const P=(x,y)=>{const dx=x-S.cam.x,dy=y-S.cam.y;
+  return [W/2+(dx-dy)*ISO_X*S.cam.scale*k,H/2+(dx+dy)*ISO_Y*S.cam.scale*k]};
+ ctx.fillStyle='#141a10';ctx.fillRect(0,0,W,H);
+ // suelo visible (baldosas 16 m dentro del encuadre)
+ const corners=[[-mw/2,-mh/2],[mw/2,-mh/2],[mw/2,mh/2],[-mw/2,mh/2]].map(([sx,sy])=>{
+  const a=(sx/S.cam.scale)/ISO_X,b=(sy/S.cam.scale)/ISO_Y;
+  return{x:S.cam.x+(a+b)/2,y:S.cam.y+(b-a)/2}});
+ const minX=Math.min(...corners.map(c=>c.x))-16,maxX=Math.max(...corners.map(c=>c.x))+16;
+ const minY=Math.min(...corners.map(c=>c.y))-16,maxY=Math.max(...corners.map(c=>c.y))+16;
+ for(let gx=Math.floor(minX/16)*16;gx<maxX;gx+=16)for(let gy=Math.floor(minY/16)*16;gy<maxY;gy+=16){
+  const pts=[P(gx,gy),P(gx+16,gy),P(gx+16,gy+16),P(gx,gy+16)];
+  ctx.fillStyle=isWater(gx+8,gy+8)?'#2f6184':S.info.ground;
+  ctx.beginPath();pts.forEach((pt,i)=>i?ctx.lineTo(pt[0],pt[1]):ctx.moveTo(pt[0],pt[1]));ctx.closePath();ctx.fill();
+ }
+ // montañas, nodos explorados, edificios, cueva, fieras y clan: como en pantalla
+ for(const mt of S.mountains){const[x,y]=P(mt.x,mt.y);if(x<-30||y<-30||x>W+30||y>H+30)continue;
+  ctx.fillStyle='#8a7a68';ctx.beginPath();ctx.moveTo(x,y-mt.h*.5*S.cam.scale*k);
+  ctx.lineTo(x-mt.r*ISO_X*S.cam.scale*k,y);ctx.lineTo(x+mt.r*ISO_X*S.cam.scale*k,y);ctx.closePath();ctx.fill()}
+ for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const[x,y]=P(n.x,n.y);
+  if(x<0||y<0||x>W||y>H)continue;
+  ctx.fillStyle=n.kind==='arbol'?'#1e4620':n.kind==='roca'?'#9a968c':n.kind==='animal'?'#c98a5a':n.kind==='arbusto'?'#7fae4c':'#ffd76a';
+  ctx.beginPath();ctx.arc(x,y,Math.max(1.2*devicePixelRatio,(n.copa||2)*S.cam.scale*k*.7),0,7);ctx.fill()}
+ for(const b of S.buildings){const[x,y]=P(b.x,b.y);ctx.fillStyle='#e8b477';ctx.fillRect(x-2.5*devicePixelRatio,y-2.5*devicePixelRatio,5*devicePixelRatio,5*devicePixelRatio)}
+ {const[x,y]=P(0,10);ctx.fillStyle='#ffd76a';ctx.strokeStyle='#5a3a1a';ctx.lineWidth=devicePixelRatio;
+  ctx.beginPath();ctx.arc(x,y,4*devicePixelRatio,0,7);ctx.fill();ctx.stroke()}
+ // niebla de guerra sobre el minimapa, igual que en pantalla
+ for(let gx=Math.floor(minX/FOG_CELL)*FOG_CELL;gx<maxX;gx+=FOG_CELL)for(let gy=Math.floor(minY/FOG_CELL)*FOG_CELL;gy<maxY;gy+=FOG_CELL){
+  if(isExplored(gx+FOG_CELL/2,gy+FOG_CELL/2))continue;
+  const pts=[P(gx,gy),P(gx+FOG_CELL,gy),P(gx+FOG_CELL,gy+FOG_CELL),P(gx,gy+FOG_CELL)];
+  ctx.fillStyle='rgba(4,7,12,.88)';ctx.beginPath();
+  pts.forEach((pt,i)=>i?ctx.lineTo(pt[0],pt[1]):ctx.moveTo(pt[0],pt[1]));ctx.closePath();ctx.fill()}
+ for(const f of S.hostiles){if(f.hp<=0||!isExplored(f.x,f.y))continue;const[x,y]=P(f.x,f.y);
+  ctx.fillStyle='#ff5040';ctx.beginPath();ctx.arc(x,y,3*devicePixelRatio,0,7);ctx.fill()}
+ for(const m of alive()){const[x,y]=P(m.x,m.y);if(x<0||y<0||x>W||y>H)continue;
+  ctx.fillStyle=S.selected.has(m.id)?'#ffd76a':'#ffffff';
+  ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=devicePixelRatio;
+  ctx.beginPath();ctx.arc(x,y,(S.selected.has(m.id)?3.4:2.6)*devicePixelRatio,0,7);ctx.fill();ctx.stroke()}
+ // marco de la vista actual
+ ctx.strokeStyle='rgba(255,215,106,.95)';ctx.lineWidth=1.6*devicePixelRatio;
+ ctx.strokeRect(devicePixelRatio,devicePixelRatio,W-2*devicePixelRatio,H-2*devicePixelRatio);
+}
 function drawPlanet(cv,zoomKey,mini){
  if(!cv||!S)return;const ctx=cv.getContext('2d');
  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
@@ -962,7 +1126,53 @@ window.clanSound=()=>{soundOn=!soundOn;
 function tickSeaSound(){if(!seaGain||!S)return;
  const near=soundOn?Math.max(0,Math.min(1,(S.cam.x-20)/130)):0; // solo donde hay mar/río al este
  seaGain.gain.setTargetAtTime(near*.14,audioCtx.currentTime,.4)}
-window.clanSelect=id=>{S.selected=new Set([id]);renderHUD()};
+window.clanSelect=id=>{S.selected=new Set([id]);openCard(id);renderHUD()};
+window.clanCard=id=>openCard(id);
+function openCard(id){cardMemberId=id;renderCard(true)}
+window.clanCloseCard=()=>{cardMemberId=null;const el=$('#clan-card');if(el)el.style.display='none'};
+window.clanAttr=(id,attr)=>{const m=S.members.find(x=>x.id===id);if(!m||m.attrPoints<=0)return;
+ m.attrPoints--;m.attrs[attr]=(m.attrs[attr]||0)+1;
+ if(attr==='resistencia'){m.maxhp+=6;m.hp=Math.min(m.maxhp,m.hp+6)}
+ log('⭐ '+m.name+': '+attr+' '+m.attrs[attr]+' (quedan '+m.attrPoints+' puntos).');
+ saveIdentity();renderCard(true);renderHUD()};
+window.clanEquip=(id,slot,itemId)=>{const m=S.members.find(x=>x.id===id);if(!m)return;
+ const item=EQUIP[slot]&&EQUIP[slot].items[itemId];if(!item)return;
+ if(m.equip[slot]===itemId)return;
+ if(item.req&&!S.tech.has(item.req)){log('🔒 '+item.name+' requiere descubrir '+((TECH.find(t=>t.id===item.req)||{}).name||item.req)+'.');return}
+ if(!canAfford(item.cost)){log('🎒 Faltan recursos en la cueva para '+item.name+': '+costText(item.cost)+'.');return}
+ Object.entries(item.cost||{}).forEach(([k,v])=>S.res[k]-=v);
+ m.equip[slot]=itemId;
+ log(item.icon+' '+m.name+' equipa '+item.name+' ('+EQUIP[slot].label+'). Ataque 👊'+Math.round(meleePower(m))+' · Defensa 🛡'+defenseOf(m)+'.');
+ saveIdentity();renderCard(true);renderHUD()};
+function renderCard(force){
+ const el=$('#clan-card');if(!el||!S)return;
+ const m=S.members.find(x=>x.id===cardMemberId);
+ if(!m){el.style.display='none';return}
+ const now=performance.now();
+ if(!force&&now-cardRenderAt<900)return;
+ if(!force&&el.contains(document.activeElement))return;
+ cardRenderAt=now;el.style.display='block';
+ const sk=skillOf(m),rp=rangedPower(m);
+ const slotHtml=Object.keys(EQUIP).map(slot=>{
+  const cur=equipItem(m,slot);
+  const opts=Object.entries(EQUIP[slot].items).map(([iid,it])=>{
+   const locked=it.req&&!S.tech.has(it.req),afford=canAfford(it.cost),isCur=m.equip[slot]===iid;
+   return `<button ${isCur||locked||!afford?'disabled':''} class="${isCur?'clan-eq-on':''}" onclick="clanEquip('${m.id}','${slot}','${iid}')" title="${esc(it.name)}${locked?' · requiere '+it.req:''}">${locked?'🔒':it.icon} ${it.name}${Object.keys(it.cost||{}).length?'<small>'+costText(it.cost)+'</small>':''}</button>`}).join('');
+  return `<div class="clan-eq-slot"><b>${EQUIP[slot].label}: ${cur.icon} ${cur.name}</b><div class="clan-eq-opts">${opts}</div></div>`}).join('');
+ el.innerHTML=`<button class="clan-card-x" onclick="clanCloseCard()" aria-label="Cerrar tarjeta">✖</button>
+ <div class="clan-card-head"><span class="clan-card-face">${m.role==='bebé'?'👶':m.age<13?(m.sex==='F'?'👧':'👦'):m.age>60?(m.sex==='F'?'👵':'👴'):(m.sex==='F'?'👩':'🧔')}</span>
+ <div><b>${esc(m.name)}</b> · ${m.role}, ${m.age} años · Nv ${m.level}<br>
+ <span>${m.job} · habilidad: <b>${sk.name} ${sk.level}</b> · XP ${Math.floor(m.xp||0)}</span><br>
+ <span class="clan-card-action">${actionLabel(m)}</span></div></div>
+ <div class="clan-card-bars">
+  <span>❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp}</span><span>🍖 ${Math.round(m.satiety)}</span><span>💧 ${Math.round(m.thirst)}</span>
+  <span>🎒 ${Math.round(bagLoad(m))}/${BAG_CAP} ${esc(bagText(m))}</span></div>
+ <div class="clan-card-combat">👊 Ataque ${Math.round(meleePower(m))}${rp?' · '+rp.icon+' distancia '+Math.round(rp.atk)+' ('+rp.range+' m)':''} · 🛡 Defensa ${defenseOf(m)} · bloqueo ${Math.round(blockChance(m)*100)}%</div>
+ <div class="clan-attrs"><b>Atributos</b> <span class="clan-points">${m.attrPoints} puntos por repartir</span>
+ ${ATTRS.map(([k,label,desc])=>`<div class="clan-attr"><span title="${desc}">${label} <b>${m.attrs[k]||0}</b></span><button ${m.attrPoints>0?'':'disabled'} onclick="clanAttr('${m.id}','${k}')" aria-label="Subir ${label}">＋</button></div>`).join('')}</div>
+ <div class="clan-eq">${slotHtml}</div>
+ <div class="clan-orders"><button onclick="clanOrder('atacar')">👊 Atacar/defender</button><button onclick="clanOrder('explorar')">🧭 Explorar</button><button onclick="clanOrder('descansar')">🔥 Descansar</button></div>`;
+}
 window.clanOrder=o=>giveOrder([...S.selected],o);
 window.clanAuto=()=>{S.auto=!S.auto;log(S.auto?'▶ Modo automático: el clan se organiza intentando sobrevivir.':'⏸ Automático apagado: mandas tú, Ancestro.');renderHUD()};
 window.clanSpeed=()=>{S.speed=S.speed===1?5:S.speed===5?20:1;renderHUD()};
@@ -995,7 +1205,7 @@ window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
 window.clanGoCave=()=>{S.cam.x=0;S.cam.y=24;S.cam.scale=Math.max(S.cam.scale,3.4);log('🕳 Cámara en tu cueva, '+S.clanName+'. Toca la cueva para ver a sus habitantes.');renderHUD()};
 window.clanCave=()=>{$('#clan-cave').style.display='flex';renderCave();renderHUD()};
 function saveIdentity(){localStorage.setItem('clan8000-name',S.clanName);
- localStorage.setItem('clan8000-members',JSON.stringify(S.members.map(m=>({name:m.name,job:m.job}))))}
+ localStorage.setItem('clan8000-members',JSON.stringify(S.members.map(m=>({name:m.name,job:m.job,attrs:m.attrs,equip:m.equip,attrPoints:m.attrPoints,xp:m.xp,level:m.level}))))}
 window.clanRenameClan=v=>{v=(v||'').trim().slice(0,40);if(v){S.clanName=v;saveIdentity();log('🏕 El clan se llama ahora '+v+'.');renderCave();renderHUD()}};
 window.clanRename=(id,v)=>{const m=S.members.find(x=>x.id===id);v=(v||'').trim().slice(0,24);
  if(m&&v){m.name=v;saveIdentity();log('✏ Nombre cambiado: '+v+' ('+m.role+').');renderHUD()}};
@@ -1036,6 +1246,7 @@ window.clanCloseMenus=()=>{let closed=0;
  document.querySelectorAll('.clan-modal').forEach(m=>{if(m.id!=='clan-end'&&m.style.display==='flex'){m.style.display='none';closed++}});
  const a=$('#clan-alert');if(a&&a.style.display==='block'){a.style.display='none';closed++}
  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(cardMemberId){window.clanCloseCard();closed++}
  if(S&&(S.buildCat||S.ordersOpen)){S.buildCat=null;S.ordersOpen=false;closed++}
  if(!closed&&S&&S.selected.size){S.selected.clear();closed++}
  if(S)renderHUD();return closed};
@@ -1067,7 +1278,9 @@ function bindCanvas(){
    let order='descansar';
    // orden según lo tocado: árbol/roca/arbusto/animal/río/cueva
    let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
-   if(S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r*.82))order='camino';
+   const foe=S.hostiles.find(f=>f.hp>0&&Math.hypot(f.x-p.x,f.y-p.y)<14);
+   if(foe){[...S.selected].forEach(id=>{const mm=S.members.find(v=>v.id===id);if(mm){mm.order='atacar';mm.target=foe;mm.inside=false;mm.sheltering=false}});log('👊 ¡A atacar a la fiera! Puños y equipo en mano.')}
+   else if(S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r+1.2))order='camino';
    else if(best)order={arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]||'descansar';
    else if(p.x>120)order='agua';else if(Math.hypot(p.x,p.y-4)<17)order='descansar';
    else order=[...S.selected].map(id=>S.members.find(m=>m.id===id)).find(Boolean)?.order||'alimentos';
@@ -1075,14 +1288,14 @@ function bindCanvas(){
   }else if(drag&&drag.box){ // selección múltiple por arrastre
    const x0=Math.min(down.x,e.clientX),x1=Math.max(down.x,e.clientX),y0=Math.min(down.y,e.clientY),y1=Math.max(down.y,e.clientY);
    const sel=alive().filter(m=>{const s=worldToClient(cv,m.x,m.y);return s.x>=x0&&s.x<=x1&&s.y>=y0&&s.y<=y1});
-   if(sel.length){S.selected=new Set(sel.map(m=>m.id));log('👥 '+sel.length+' miembros seleccionados. Clic derecho / toque destino para ordenar.')}
+   if(sel.length){S.selected=new Set(sel.map(m=>m.id));if(sel.length===1)openCard(sel[0].id);else window.clanCloseCard();log('👥 '+sel.length+' miembros seleccionados. Clic derecho / toque destino para ordenar.')}
   }else{
    const m=pickMember(p);
    if(Math.hypot(p.x,p.y-4)<16&&!m){clanCave();log('🕳 Habitantes de la cueva de '+S.clanName+'.')}
-   else if(m){S.selected=new Set([m.id]);log('👤 '+m.name+' · '+m.role+' · '+m.job+' · ❤'+Math.round(m.hp)+' · orden: '+m.order)}
+   else if(m){S.selected=new Set([m.id]);openCard(m.id);log('👤 '+m.name+' · '+m.role+' · '+m.job+' · ❤'+Math.round(m.hp)+' · '+actionLabel(m))}
    else if(S.selected.size){ // móvil: toque destino = orden; PC izquierdo en vacío también mueve/ordena suave
     let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
-    const order=S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r*.82)?'camino':
+    const order=S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r+1.2)?'camino':
      best?({arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]):(p.x>120&&isExplored(p.x,p.y)?'agua':'explorar');
     giveOrder([...S.selected],order,p);
    }
@@ -1092,7 +1305,7 @@ function bindCanvas(){
 }
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;tick(dt);draw();
  tickSeaSound();
- if(Math.floor(ts/500)!==Math.floor((ts-dt*1000)/500)){renderHUD();drawPlanet($('#clan-minimap'),'continental',true)}
+ if(Math.floor(ts/500)!==Math.floor((ts-dt*1000)/500)){renderHUD();drawMinimap($('#clan-minimap'))}
  raf=requestAnimationFrame(loop)}
 function startClan(biome){
  S=newState(biome);
@@ -1103,8 +1316,9 @@ function startClan(biome){
  <div id="clan-resources" aria-label="Recursos del clan"></div>
  <div id="clan-clock" aria-label="Estación y tiempo"></div>
  <div id="clan-alert" role="alert"></div>
+ <div id="clan-card" aria-label="Tarjeta del personaje"></div>
  <div id="clan-hud">
-  <button id="clan-map-btn" onclick="clanMap()" aria-label="Abrir mapa"><canvas id="clan-minimap"></canvas><span>🗺 Mapa</span></button>
+  <button id="clan-map-btn" onclick="clanMap()" aria-label="Abrir mapa"><canvas id="clan-minimap"></canvas><span>🗺 Mapa · vista</span></button>
   <div id="clan-hud-main"></div>
  </div>
  <div id="clan-map" class="clan-modal"><div class="clan-panel clan-map-panel"><h2>🗺 Mapa · Tierra, 8000 a.C.</h2>
@@ -1113,7 +1327,7 @@ function startClan(biome){
  <div id="clan-cave" class="clan-modal"><div class="clan-panel"><h2>🕳 Interior de la cueva · habitantes</h2><div id="clan-cave-body"></div><button onclick="clanClose('clan-cave')">Cerrar</button></div></div>
  <div id="clan-tech" class="clan-modal"><div class="clan-panel"><h2>🌳 Árbol de conocimiento</h2><p>Piedra Nueva → Mesolítico → Neolítico → Edad de los Metales. Ganas 🧠 trabajando.</p><div id="clan-tech-list"></div><button onclick="clanClose('clan-tech')">Cerrar</button></div></div>
  <div id="clan-end" class="clan-modal"><div class="clan-panel"><h2>☠ Fin del clan</h2><p id="clan-end-msg"></p><button onclick="location.reload()">Nueva partida</button></div></div>`;
- scr.classList.add('active');revealClan();bindCanvas();renderHUD();requestAnimationFrame(()=>drawPlanet($('#clan-minimap'),'continental',true));
+ scr.classList.add('active');revealClan();bindCanvas();renderHUD();requestAnimationFrame(()=>drawMinimap($('#clan-minimap')));
  cancelAnimationFrame(raf);last=performance.now();raf=requestAnimationFrame(loop);
  log('🏕 Cuna: '+S.info.name+'. Mapa fijo tipo Tierra, escala en metros.');
 }
@@ -1154,8 +1368,8 @@ const css=document.createElement('style');css.textContent=`
 .clan-chip{background:#6b3a1e!important;min-height:34px!important;padding:5px 10px!important}
 .clan-log{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.95;margin-top:4px}
 #clan-map-btn{width:118px;padding:5px;border:1px solid #e8b477;border-radius:14px;
- background:rgba(20,14,8,.92);color:#fff3df;cursor:pointer;font-size:13px;align-self:stretch}
-#clan-map-btn canvas{display:block;width:100%;height:calc(100% - 24px);min-height:64px;border-radius:9px;background:#0d2c44}
+ background:rgba(20,14,8,.92);color:#fff3df;cursor:pointer;font-size:13px;align-self:start}
+#clan-map-btn canvas{display:block;width:100%;height:74px;min-height:64px;border-radius:9px;background:#0d2c44}
 #clan-map-btn span{display:block;padding:3px 0 1px;font-weight:bold}
 .clan-modal{position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.65);padding:14px}
 .clan-panel{background:#24180f;color:#fff3df;border:1px solid #e8b477;border-radius:18px;max-width:760px;width:100%;max-height:88dvh;overflow:auto;padding:16px}
@@ -1181,10 +1395,32 @@ const css=document.createElement('style');css.textContent=`
 .clan-build-sub button small{font-size:10.5px;opacity:.88;font-weight:normal}
 .clan-build-sub button:disabled{opacity:.48;cursor:not-allowed}
 .clan-housing{align-self:center;white-space:nowrap;font-size:12.5px;background:rgba(255,243,223,.09);border:1px solid rgba(232,180,119,.45);border-radius:999px;padding:5px 10px}
-@media(max-width:820px){#clan-resources{width:52vw;box-sizing:border-box;max-width:52vw;padding:6px 7px;max-height:38dvh;overflow:auto}#clan-resources .clan-res{font-size:10.5px}#clan-resources button{min-height:38px;padding:6px 8px;font-size:12px}#clan-clock{left:auto!important;right:8px;transform:none!important;min-width:0!important;width:46vw!important;box-sizing:border-box;padding:6px 7px}.clan-clock-main{font-size:13px}.clan-clock-sub{font-size:10.5px}#clan-hud{grid-template-columns:82px 1fr;gap:7px;padding:7px}#clan-map-btn{width:82px}#clan-map-btn canvas{min-height:56px}#clan-map-canvas{height:52dvh}.clan-res{font-size:12.5px;gap:4px}.clan-res span{padding:2px 7px}.clan-res-wide{display:none}.clan-help{display:none}#clan-hud button{min-height:46px}.clan-clock-main{font-size:15px}#clan-clock{min-width:min(94vw,360px);padding:6px 10px 8px}#clan-alert{top:calc(80px + env(safe-area-inset-top));font-size:13px}}`;
+#clan-card{position:absolute;right:8px;top:calc(96px + env(safe-area-inset-top));z-index:8;display:none;
+ width:min(330px,92vw);max-height:calc(100dvh - 210px);overflow:auto;color:#fff3df;font-family:system-ui;
+ background:linear-gradient(180deg,rgba(46,29,16,.96),rgba(24,15,8,.94));border:1px solid #ffd76a;
+ border-radius:16px;padding:12px;box-shadow:0 8px 26px rgba(0,0,0,.55)}
+.clan-card-x{float:right;min-height:38px;min-width:38px;border-radius:10px;border:1px solid #e8b477;background:#33200f;color:#fff3df;cursor:pointer}
+.clan-card-head{display:flex;gap:10px;align-items:center;font-size:13.5px}
+.clan-card-face{font-size:38px;line-height:1}
+.clan-card-action{color:#ffd76a;font-weight:600}
+.clan-card-bars{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0;font-size:12.5px}
+.clan-card-bars span{background:rgba(255,243,223,.09);border:1px solid rgba(232,180,119,.45);border-radius:999px;padding:3px 8px}
+.clan-card-combat{font-size:13px;background:rgba(255,215,106,.12);border-radius:10px;padding:7px 9px}
+.clan-attrs{margin-top:10px}.clan-points{color:#ffd76a;font-size:12.5px}
+.clan-attr{display:flex;justify-content:space-between;align-items:center;padding:3px 0;font-size:13.5px}
+.clan-attr button{min-height:38px;min-width:44px;border-radius:10px;border:1px solid #e8b477;background:#4a2c17;color:#fff3df;font-size:16px;cursor:pointer}
+.clan-attr button:disabled{opacity:.4}
+.clan-eq{margin-top:10px;display:grid;gap:8px}
+.clan-eq-slot{font-size:13px}.clan-eq-opts{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.clan-eq-opts button{min-height:40px;padding:6px 8px;border-radius:10px;border:1px solid #e8b477;background:#33200f;color:#fff3df;font-size:12px;cursor:pointer;text-align:left}
+.clan-eq-opts button small{display:block;font-size:10px;opacity:.85}
+.clan-eq-opts button:disabled{opacity:.45;cursor:not-allowed}
+.clan-eq-opts .clan-eq-on{outline:2px solid #ffd76a;opacity:1!important;background:#8a5a24}
+#clan-card .clan-orders button{min-height:42px}
+@media(max-width:820px){#clan-card{left:8px;right:8px;width:auto;top:auto;bottom:calc(118px + env(safe-area-inset-bottom));max-height:46dvh}#clan-resources{width:52vw;box-sizing:border-box;max-width:52vw;padding:6px 7px;max-height:38dvh;overflow:auto}#clan-resources .clan-res{font-size:10.5px}#clan-resources button{min-height:38px;padding:6px 8px;font-size:12px}#clan-clock{left:auto!important;right:8px;transform:none!important;min-width:0!important;width:46vw!important;box-sizing:border-box;padding:6px 7px}.clan-clock-main{font-size:13px}.clan-clock-sub{font-size:10.5px}#clan-hud{grid-template-columns:82px 1fr;gap:7px;padding:7px}#clan-map-btn{width:82px}#clan-map-btn canvas{min-height:56px}#clan-map-canvas{height:52dvh}.clan-res{font-size:12.5px;gap:4px}.clan-res span{padding:2px 7px}.clan-res-wide{display:none}.clan-help{display:none}#clan-hud button{min-height:46px}.clan-clock-main{font-size:15px}#clan-clock{min-width:min(94vw,360px);padding:6px 10px 8px}#clan-alert{top:calc(80px + env(safe-area-inset-top));font-size:13px}}`;
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP};window.clanWeather=setWeather;
-const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP};window.clanWeather=setWeather;
+const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
