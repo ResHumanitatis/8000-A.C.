@@ -72,6 +72,7 @@ const EQUIP={
 };
 const SKILL_BY_JOB={'recolector/a':'Recolección','leñador/a':'Tala','cantero/a':'Cantería','cazador/a':'Caza','pescador/a':'Pesca','aguador/a':'Aguada','cuidador/a':'Cuidados','explorador/a':'Exploración','defensor/a':'Defensa','artesano/a':'Artesanía','sin rol':'Supervivencia'};
 let S=null,raf=0,last=0,drag=null,cardMemberId=null,cardRenderAt=0;
+let keysDown=new Set(),edgePointer=null,spaceDown=false,activePointers=new Set(); // cámara: bordes/teclado/arrastre
 function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';
  const seed=[...name].reduce((a,c)=>a+c.charCodeAt(0),0),adult=age>=16&&age<60;
@@ -131,7 +132,7 @@ function newState(biome){
  for(let i=0;i<38;i++){const y=(R()-.5)*600,x=165+(R()-.5)*52;
   nodes.push({kind:'agua_recurso',subtype:WATERRES[i%4],x,y,h:.5,copa:3,hp:90,maxhp:90,yield:90,respawn:0});}
  members[8].inside=true; // el bebé vive junto al fuego, dentro
- return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30},refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0,buildCat:null,ordersOpen:false,housing:30};
+ return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30},refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0,buildCat:null,ordersOpen:false,housing:30,buildPlacement:null};
 }
 function seasonName(){return['Primavera','Verano','Otoño','Invierno'][((S.season%4)+4)%4]}
 const FOG_CELL=8; // m por celda explorada
@@ -474,6 +475,33 @@ function tickWeather(dt){
 const ISO_X=0.866, ISO_Y=0.5;
 function isoProject(W,H,sc,x,y){const dx=x-S.cam.x,dy=y-S.cam.y;
  return [W/2+(dx-dy)*ISO_X*sc, H/2+(dx+dy)*ISO_Y*sc]}
+// Cámara RTS: bordes de pantalla, flechas/WASD y arrastre (móvil, botón central,
+// derecho arrastrando o Espacio+izquierdo). Direcciones en pantalla -> mundo iso.
+function clampCam(){if(!S)return;S.cam.x=Math.max(-BOUND,Math.min(BOUND,S.cam.x));S.cam.y=Math.max(-BOUND,Math.min(BOUND,S.cam.y))}
+function panCamScreen(sx,sy,dt){ // sx,sy: -1..1 derecha/abajo en pantalla
+ if(!S||(!sx&&!sy))return false;
+ const sp=Math.max(38,Math.min(170,190/S.cam.scale))*dt; // m/s, más lento con zoom
+ const rx=.7071,ry=-.7071,dx=.7071,dy=.7071; // vectores mundo de pantalla derecha/abajo
+ S.cam.x+=(rx*sx+dx*sy)*sp;S.cam.y+=(ry*sx+dy*sy)*sp;clampCam();return true}
+function modalOpen(){return [...document.querySelectorAll('.clan-modal')].some(m=>m.style.display==='flex')}
+function typingTarget(){const a=document.activeElement;return a&&(/INPUT|SELECT|TEXTAREA/.test(a.tagName)||a.isContentEditable)}
+function updateCamera(dt){
+ if(!S||S.over||modalOpen()||typingTarget())return;
+ let sx=0,sy=0;
+ if(keysDown.has('arrowleft')||keysDown.has('a'))sx-=1;
+ if(keysDown.has('arrowright')||keysDown.has('d'))sx+=1;
+ if(keysDown.has('arrowup')||keysDown.has('w'))sy-=1;
+ if(keysDown.has('arrowdown')||keysDown.has('s'))sy+=1;
+ if(edgePointer&&edgePointer.type==='mouse'){ // cursor en bordes/esquinas
+  const M=18,W=innerWidth,H=innerHeight,x=edgePointer.x,y=edgePointer.y;
+  if(x<M)sx-=1-x/M;else if(x>W-M)sx+=1-(W-x)/M;
+  if(y<M)sy-=1-y/M;else if(y>H-M)sy+=1-(H-y)/M;}
+ sx=Math.max(-1,Math.min(1,sx));sy=Math.max(-1,Math.min(1,sy));
+ if(panCamScreen(sx,sy,dt))drawMinimap($('#clan-minimap'));
+}
+function dragPanBy(px,py){ // arrastrar el mapa con el dedo/ratón: el mundo sigue al puntero
+ if(!S)return;const a=(px/S.cam.scale)/ISO_X,b=(py/S.cam.scale)/ISO_Y;
+ S.cam.x-=(a+b)/2;S.cam.y-=(b-a)/2;clampCam();drawMinimap($('#clan-minimap'))}
 function drawWeather(ctx,W,H,sc,P){
  const t=S.time,kind=S.weather.kind,dpr=devicePixelRatio;
  if(S.season===3||kind==='nieve'||kind==='frio'){ctx.fillStyle=kind==='frio'?'rgba(190,220,255,.20)':'rgba(235,245,255,.13)';ctx.fillRect(0,0,W,H)}
@@ -751,6 +779,27 @@ function draw(){
    const pts=[P(gx*c,gy*c),P(gx*c+c,gy*c),P(gx*c+c,gy*c+c),P(gx*c,gy*c+c)];
    ctx.fillStyle=edge?'rgba(6,10,16,.60)':'rgba(4,7,12,.93)';
    ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();}}
+ // FANTASMA DE CONSTRUCCIÓN sobre la niebla: verde válido / rojo inválido
+ if(S.buildPlacement){const pl=S.buildPlacement,b=BUILDINGS.find(v=>v.id===pl.id);
+  if(b){const r=buildRadius(b),col=pl.valid?'46,220,110':'255,80,60';
+   if(b.cat==='caminos'){const pts=pathSegmentPoints(b,pl.x,pl.y);
+    ctx.strokeStyle='rgba('+col+',.95)';ctx.lineWidth=Math.max(3,4.6*sc);ctx.lineCap='round';
+    ctx.beginPath();pts.forEach((pt,i)=>{const[sx,sy]=P(pt.x,pt.y);i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy)});ctx.stroke();
+    pts.forEach(pt=>diamond(pt.x,pt.y,4.6,'rgba('+col+',.35)'));
+   }else{diamond(pl.x,pl.y,r,'rgba('+col+',.32)');
+    const pts=[P(pl.x,pl.y-r),P(pl.x+r,pl.y),P(pl.x,pl.y+r),P(pl.x-r,pl.y)];
+    ctx.strokeStyle='rgba('+col+',.98)';ctx.lineWidth=Math.max(2,2.4*dpr);ctx.setLineDash([8*dpr,5*dpr]);
+    ctx.beginPath();pts.forEach((pt,i)=>i?ctx.lineTo(pt[0],pt[1]):ctx.moveTo(pt[0],pt[1]));ctx.closePath();ctx.stroke();ctx.setLineDash([])}
+   const[gx,gy]=P(pl.x,pl.y);
+   ctx.font=`${Math.max(20,7*sc)}px sans-serif`;ctx.textAlign='center';
+   ctx.globalAlpha=.9;ctx.fillText(b.icon,gx,gy-2*sc);ctx.globalAlpha=1;
+   const label=(pl.valid?'✅ ':'⛔ ')+b.name+(pl.valid?(pl.confirm?' · confirma abajo':' · clic para construir'):' · '+pl.reason);
+   ctx.font=`bold ${12*dpr}px sans-serif`;
+   const tw=ctx.measureText(label).width+16*dpr;
+   ctx.fillStyle=pl.valid?'rgba(12,60,28,.88)':'rgba(80,16,10,.9)';
+   ctx.fillRect(gx-tw/2,gy-r*sc*.62-30*dpr,tw,21*dpr);
+   ctx.fillStyle='#fff';ctx.fillText(label,gx,gy-r*sc*.62-15*dpr);
+  }}
  drawWeather(ctx,W,H,sc,P);
  // escala + vista
  ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(10*dpr,10*dpr,218*dpr,24*dpr);
@@ -1017,8 +1066,10 @@ function renderHUD(){
    const reqName=b.req?(TECH.find(t=>t.id===b.req)||{}).name||b.req:'';
    return `<button ${locked||!afford?'disabled':''} onclick="clanBuild('${b.id}')" title="${esc(b.desc)}">${locked?'🔒':b.icon} ${b.name}<small>${locked?b.era+' · requiere '+reqName:costText(b.cost)+' · '+b.desc}</small></button>`}).join('')}
   ${S.buildCat==='vivienda'?`<span class="clan-housing">🏠 plazas ${alive().length}/${S.housing} · edad: ${currentEra()}</span>`:''}</div>`}
- el.innerHTML=`<div class="clan-bottom-row"><button class="clan-cave-btn" onclick="clanCave()" title="Interior de la cueva y habitantes">🕳 Cueva ${insideMembers().length}/${CAVE_CAP}</button>${catBtns}</div>
- ${sub||`<div class="clan-log">🏗 Construcción por edades (${currentEra()}): elige Vivienda, Caminos, Talleres, Servicios o Militares · clic izq. selecciona, der. ordena · ${S.log[0]||''}</div>`}`;
+ const pl=S.buildPlacement,plB=pl?BUILDINGS.find(v=>v.id===pl.id):null;
+ const plHtml=pl&&plB?`<div class="clan-placement ${pl.valid?'ok':'bad'}"><span>${plB.icon} <b>${plB.name}</b> · ${pl.valid?'✅ solar válido':'⛔ '+esc(pl.reason)} · ${pl.confirm?'toca el mapa para mover el fantasma y confirma':'clic para construir · Mayús+clic para varios · clic derecho/Esc cancela'}</span>${pl.confirm?`<button ${pl.valid?'':'disabled'} onclick="clanConfirmBuild()">✅ Construir aquí</button>`:''}<button onclick="clanCancelBuild()">✖ Cancelar</button></div>`:'';
+ el.innerHTML=`${plHtml}<div class="clan-bottom-row"><button class="clan-cave-btn" onclick="clanCave()" title="Interior de la cueva y habitantes">🕳 Cueva ${insideMembers().length}/${CAVE_CAP}</button>${catBtns}</div>
+ ${sub||`<div class="clan-log">🏗 Construcción por edades (${currentEra()}): elige Vivienda, Caminos, Talleres, Servicios o Militares · clic izq. selecciona, der. ordena · cámara: bordes, flechas/WASD o arrastrar · construye eligiendo solar sin niebla · ${S.log[0]||''}</div>`}`;
  const clock=$('#clan-clock');
  if(clock){const icons=['🌸','☀️','🍂','❄️'],ll=worldToLonLat(S.cam.x,S.cam.y),wind=windInfo();
   const alt=terrainAlt(S.cam.x,S.cam.y),dep=waterDepth(S.cam.x,S.cam.y);
@@ -1212,29 +1263,77 @@ window.clanAuto=()=>{S.auto=!S.auto;log(S.auto?'▶ Modo automático: el clan se
 window.clanSpeed=()=>{S.speed=S.speed===1?5:S.speed===5?20:1;renderHUD()};
 window.clanFire=()=>{if(S.res.madera>=3){S.res.madera-=3;S.fire=100;log('🔥 Fuego reavivado (-3 madera).')}else log('🔥 Sin madera para reavivar.');renderHUD()};
 window.clanOrders=()=>{S.ordersOpen=!S.ordersOpen;renderHUD()};
-window.clanBuildCat=cat=>{S.buildCat=S.buildCat===cat?null:cat;renderHUD()};
+window.clanBuildCat=cat=>{if(S.buildPlacement)window.clanCancelBuild(true);S.buildCat=S.buildCat===cat?null:cat;renderHUD()};
+function buildRadius(b){return b.id==='centro_urbano'?12:['cuartel','mercado','granero'].includes(b.id)?9:7}
+function pathSegmentPoints(b,x,y){
+ if(b.id==='puente'){const pts=[];for(let i=-8;i<=8;i++)pts.push({x:x+i*6,y});return pts} // cruza el río (eje E-O)
+ const pts=[];for(let i=-3;i<=3;i++)pts.push({x:x+i*5,y});return pts} // tramo de 30 m
+function buildCheck(b,x,y){
+ const fail=reason=>({valid:false,reason});
+ if(b.req&&!S.tech.has(b.req))return fail('bloqueado: requiere '+((TECH.find(t=>t.id===b.req)||{}).name||b.req));
+ if(!canAfford(b.cost))return fail('faltan recursos: '+costText(b.cost));
+ const r=buildRadius(b);
+ if(Math.abs(x)>BOUND-r||Math.abs(y)>BOUND-r)return fail('fuera del territorio');
+ const samples=[[x,y]];for(let i=0;i<8;i++)samples.push([x+Math.cos(i/8*6.283)*r,y+Math.sin(i/8*6.283)*r]);
+ if(b.cat==='caminos'){
+  const pts=pathSegmentPoints(b,x,y);
+  if(pts.some(pt=>!isExplored(pt.x,pt.y)))return fail('hay niebla de guerra: explora primero');
+  if(b.id==='puente'){
+   if(!isWater(x,y))return fail('el puente va sobre el río');
+   if(isWater(pts[0].x,pts[0].y)||isWater(pts[pts.length-1].x,pts[pts.length-1].y))return fail('las orillas no llegan a tierra firme');
+  }else if(pts.some(pt=>waterDepth(pt.x,pt.y)>=.5))return fail('agua profunda: hace falta un puente');
+  if(pts.some(pt=>Math.hypot(pt.x,pt.y-4)<15))return fail('demasiado cerca de la cueva');
+  if(pts.some(pt=>S.buildings.some(o=>Math.hypot(o.x-pt.x,o.y-pt.y)<8)))return fail('hay un edificio en el trazado');
+  return{valid:true,reason:''};
+ }
+ if(samples.some(([sx,sy])=>!isExplored(sx,sy)))return fail('hay niebla de guerra: explora primero');
+ if(isWater(x,y)||samples.some(([sx,sy])=>isWater(sx,sy)))return fail('en el agua no se construye');
+ if(S.mountains.some(mt=>Math.hypot(x-mt.x,y-mt.y)<mt.r+r))return fail('en la montaña no: busca un llano');
+ if(Math.hypot(x,y-4)<r+16)return fail('demasiado cerca de la cueva');
+ const blocker=S.nodes.find(n=>n.hp>0&&n.kind!=='animal'&&Math.hypot(n.x-x,n.y-y)<r+(n.copa||3)/2);
+ if(blocker)return fail('solar no despejado: hay '+({arbol:'un árbol',roca:'una roca',arbusto:'un arbusto',mineral:'un mineral',cantera:'una cantera',arcilla:'arcilla',arena:'arena',agua_recurso:'un recurso del agua'}[blocker.kind]||blocker.kind));
+ if(S.buildings.some(o=>Math.hypot(o.x-x,o.y-y)<r+buildRadius(BUILDINGS.find(v=>v.id===o.type)||b)))return fail('ya hay un edificio ahí');
+ if(S.pathsBuilt.some(pt=>Math.hypot(pt.x-x,pt.y-y)<r))return fail('hay un camino en el solar');
+ return{valid:true,reason:''};
+}
+function updatePlacement(x,y){
+ const pl=S.buildPlacement;if(!pl)return;
+ pl.x=Math.round(x/2)*2;pl.y=Math.round(y/2)*2; // solar a rejilla de 2 m
+ const b=BUILDINGS.find(v=>v.id===pl.id),chk=buildCheck(b,pl.x,pl.y);
+ const changed=chk.valid!==pl.valid||chk.reason!==pl.reason;
+ pl.valid=chk.valid;pl.reason=chk.reason;
+ if(changed)renderHUD();
+}
+function placeBuilding(b,x,y){
+ Object.entries(b.cost||{}).forEach(([k,v])=>S.res[k]-=v);
+ if(b.cat==='caminos'){
+  pathSegmentPoints(b,x,y).forEach(pt=>S.pathsBuilt.push(pt));
+  S.knowledge+=1;log(b.icon+' '+b.name+' construido donde elegiste: ya se puede cruzar por este paso.');
+ }else{
+  S.buildings.push({x,y,type:b.id,icon:b.icon,name:b.name});
+  S.nodes.forEach(n=>{if(Math.hypot(n.x-x,n.y-y)<10){n.built=true;n.respawn=0}});
+  if(b.housing)S.housing+=b.housing;
+  if(b.cat==='talleres'||b.id==='centro_urbano'||b.id==='mercado')S.knowledge+=3;
+  if(b.id==='pozo')S.res.agua+=20;
+  if(b.id==='empalizada')S.cave.resistance=Math.min(80,S.cave.resistance+5);
+  if(b.id==='cuartel')S.cave.resistance=Math.min(80,S.cave.resistance+10);
+  if(b.id==='atalaya')reveal(x,y,95);
+  log(b.icon+' '+b.name+' construido ('+b.era+') en el solar elegido. '+b.desc+'.');
+ }
+}
+window.clanCancelBuild=silent=>{if(!S.buildPlacement)return;S.buildPlacement=null;
+ if(!silent)log('🏗 Construcción cancelada.');renderHUD()};
+window.clanConfirmBuild=()=>{const pl=S.buildPlacement;if(!pl)return;
+ const b=BUILDINGS.find(v=>v.id===pl.id),chk=buildCheck(b,pl.x,pl.y);
+ if(!chk.valid){pl.valid=false;pl.reason=chk.reason;log('⛔ No se puede construir ahí: '+chk.reason+'.');renderHUD();return}
+ placeBuilding(b,pl.x,pl.y);S.buildPlacement=null;renderHUD()};
 window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
  if(b.req&&!S.tech.has(b.req)){log('🔒 '+b.name+' se desbloquea en '+b.era+' con '+((TECH.find(t=>t.id===b.req)||{}).name||b.req)+'.');renderHUD();return}
  if(!canAfford(b.cost)){log('🏗 Faltan recursos para '+b.name+': '+costText(b.cost)+' (en el almacén de la cueva).');renderHUD();return}
- Object.entries(b.cost||{}).forEach(([k,v])=>S.res[k]-=v);
- if(b.cat==='caminos'){
-  if(id==='puente'){for(let i=0;i<16;i++)S.pathsBuilt.push({x:118+i*6,y:0})}
-  else{const y=id==='camino_piedra'?34:28;for(let i=0;i<14;i++)S.pathsBuilt.push({x:-6+i*6,y})}
-  S.knowledge+=1;log(b.icon+' '+b.name+' construido: ya se puede cruzar por este paso.');
- }else{
-  let bx=26,by=34;for(let i=0;i<24;i++){const a=i*2.399,r=30+Math.floor(i/8)*16;
-   const x=Math.cos(a)*r,y=20+Math.sin(a)*r*.75;
-   if(!isWater(x,y)&&!isBlocked(x,y)&&!S.buildings.some(o=>Math.hypot(o.x-x,o.y-y)<15)){bx=x;by=y;break}}
-  S.buildings.push({x:bx,y:by,type:b.id,icon:b.icon,name:b.name});
-  S.nodes.forEach(n=>{if(Math.hypot(n.x-bx,n.y-by)<10){n.built=true;n.respawn=0}});
-  if(b.housing)S.housing+=b.housing;
-  if(b.cat==='talleres'||id==='centro_urbano'||id==='mercado')S.knowledge+=3;
-  if(id==='pozo')S.res.agua+=20;
-  if(id==='empalizada')S.cave.resistance=Math.min(80,S.cave.resistance+5);
-  if(id==='cuartel')S.cave.resistance=Math.min(80,S.cave.resistance+10);
-  if(id==='atalaya')reveal(bx,by,95);
-  log(b.icon+' '+b.name+' construido ('+b.era+'). '+b.desc+'.');
- }
+ const coarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+ S.buildPlacement={id,x:S.cam.x,y:S.cam.y,valid:false,reason:'',confirm:coarse};
+ updatePlacement(S.cam.x,S.cam.y);
+ log('🏗 Elige solar para '+b.icon+' '+b.name+': zona despejada y sin niebla de guerra. '+(coarse?'Toca el mapa y confirma.':'Clic para construir, Mayús+clic para varios, Esc cancela.'));
  renderHUD()};
 window.clanGoCave=()=>{S.cam.x=0;S.cam.y=24;S.cam.scale=Math.max(S.cam.scale,3.4);log('🕳 Cámara en tu cueva, '+S.clanName+'. Toca la cueva para ver a sus habitantes.');renderHUD()};
 window.clanCave=()=>{$('#clan-cave').style.display='flex';renderCave();renderHUD()};
@@ -1280,13 +1379,23 @@ window.clanCloseMenus=()=>{let closed=0;
  document.querySelectorAll('.clan-modal').forEach(m=>{if(m.id!=='clan-end'&&m.style.display==='flex'){m.style.display='none';closed++}});
  const a=$('#clan-alert');if(a&&a.style.display==='block'){a.style.display='none';closed++}
  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(S&&S.buildPlacement){window.clanCancelBuild(true);closed++}
  if(cardMemberId){window.clanCloseCard();closed++}
  if(S&&(S.buildCat||S.ordersOpen)){S.buildCat=null;S.ordersOpen=false;closed++}
  if(!closed&&S&&S.selected.size){S.selected.clear();closed++}
  if(S)renderHUD();return closed};
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'||e.key==='Esc'){e.preventDefault();window.clanCloseMenus()}
+ if(e.key==='Escape'||e.key==='Esc'){e.preventDefault();window.clanCloseMenus();return}
+ if(typingTarget()||modalOpen())return;
+ const k=e.key.toLowerCase();
+ if(['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'].includes(k)){keysDown.add(k);e.preventDefault()}
+ if(k===' '){spaceDown=true;const cv=$('#clan-canvas');if(cv)cv.style.cursor='grab'}
 });
+document.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keysDown.delete(k);
+ if(k===' '){spaceDown=false;const cv=$('#clan-canvas');if(cv)cv.style.cursor=S&&S.buildPlacement?'copy':'crosshair'}});
+window.addEventListener('blur',()=>{keysDown.clear();spaceDown=false;edgePointer=null});
+document.addEventListener('pointermove',e=>{edgePointer={x:e.clientX,y:e.clientY,type:e.pointerType}},{passive:true});
+document.addEventListener('pointerleave',()=>{edgePointer=null});
 function screenToWorld(cv,clientX,clientY){const r=cv.getBoundingClientRect();
  const sx=(clientX-r.left-r.width/2)/S.cam.scale,sy=(clientY-r.top-r.height/2)/S.cam.scale;
  const a=sx/ISO_X,b=sy/ISO_Y; // a=dx-dy, b=dx+dy
@@ -1300,13 +1409,42 @@ function bindCanvas(){
  cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();S.cam.scale=Math.max(.7,Math.min(6,S.cam.scale*(e.deltaY<0?1.12:.89)))},{passive:false});
  let down=null;
- cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);down={x:e.clientX,y:e.clientY,button:e.button,t:Date.now()};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);activePointers.add(e.pointerId);
+  if(activePointers.size>1){down=null;drag=null;return} // segundo dedo: no saltar
+  down={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,button:e.button,t:Date.now(),type:e.pointerType,panning:false,
+   panBtn:e.button===1||(e.button===0&&spaceDown)};
   drag={x0:e.offsetX*devicePixelRatio,y0:e.offsetY*devicePixelRatio,x1:e.offsetX*devicePixelRatio,y1:e.offsetY*devicePixelRatio,box:false};});
- cv.addEventListener('pointermove',e=>{if(!down)return;
-  if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>8&&down.button===0)drag.box=true;
+ cv.addEventListener('pointermove',e=>{
+  if(S&&S.buildPlacement&&e.pointerType==='mouse'){const p=screenToWorld(cv,e.clientX,e.clientY);updatePlacement(p.x,p.y)}
+  if(!down)return;
+  const moved=Math.hypot(e.clientX-down.x,e.clientY-down.y);
+  // Arrastrar el mapa: dedo en móvil, botón central, derecho arrastrando, Espacio+izquierdo
+  if(moved>9&&(down.type==='touch'||down.panBtn||down.button===2)){
+   down.panning=true;drag.box=false;cv.style.cursor='grabbing';
+   dragPanBy(e.clientX-down.lx,e.clientY-down.ly);
+  }else if(moved>8&&down.button===0&&down.type==='mouse'&&!S.buildPlacement)drag.box=true;
+  down.lx=e.clientX;down.ly=e.clientY;
   drag.x1=e.offsetX*devicePixelRatio;drag.y1=e.offsetY*devicePixelRatio;});
+ cv.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);down=null;drag=null;cv.style.cursor='crosshair'});
  cv.addEventListener('pointerup',e=>{
+  activePointers.delete(e.pointerId);
+  const wasPanning=down&&down.panning;
+  cv.style.cursor=S&&S.buildPlacement?'copy':'crosshair';
+  if(wasPanning){down=null;drag=null;renderHUD();drawMinimap($('#clan-minimap'));return}
   const p=screenToWorld(cv,e.clientX,e.clientY),moved=down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8;
+  if(S&&S.buildPlacement){ // construir libremente en el solar elegido
+   if(e.button===2){window.clanCancelBuild()}
+   else if(e.button===0){
+    updatePlacement(p.x,p.y);
+    const pl=S.buildPlacement;
+    if(pl.confirm){renderHUD()} // móvil: el toque mueve el fantasma, confirma el botón
+    else if(pl.valid){const b=BUILDINGS.find(v=>v.id===pl.id);placeBuilding(b,pl.x,pl.y);
+     if(e.shiftKey&&canAfford(b.cost)){updatePlacement(p.x,p.y)}else S.buildPlacement=null;
+     renderHUD()}
+    else{log('⛔ No se puede construir ahí: '+pl.reason+'.');renderHUD()}
+   }
+   down=null;drag=null;return;
+  }
   if(e.button===2){ // clic derecho: orden contextual al punto
    const near=nearestForOrder('madera',p.x,p.y);
    let order='descansar';
@@ -1337,7 +1475,7 @@ function bindCanvas(){
   down=null;drag=null;renderHUD();
  });
 }
-function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;tick(dt);draw();
+function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;updateCamera(dt);tick(dt);draw();
  tickSeaSound();
  if(Math.floor(ts/500)!==Math.floor((ts-dt*1000)/500)){renderHUD();drawMinimap($('#clan-minimap'))}
  raf=requestAnimationFrame(loop)}
@@ -1428,6 +1566,9 @@ const css=document.createElement('style');css.textContent=`
 .clan-build-sub button{display:grid;gap:1px;text-align:left;min-width:148px;white-space:normal!important}
 .clan-build-sub button small{font-size:10.5px;opacity:.88;font-weight:normal}
 .clan-build-sub button:disabled{opacity:.48;cursor:not-allowed}
+.clan-placement{display:flex;flex-wrap:wrap;gap:7px;align-items:center;justify-content:space-between;margin-bottom:6px;padding:7px 9px;border-radius:12px;font-size:13px;border:1px solid #7ee787;background:rgba(20,70,35,.85)}
+.clan-placement.bad{border-color:#ff7b72;background:rgba(90,25,18,.88)}
+.clan-placement button:disabled{opacity:.45;cursor:not-allowed}
 .clan-housing{align-self:center;white-space:nowrap;font-size:12.5px;background:rgba(255,243,223,.09);border:1px solid rgba(232,180,119,.45);border-radius:999px;padding:5px 10px}
 #clan-card{position:absolute;right:8px;top:calc(96px + env(safe-area-inset-top));z-index:8;display:none;
  width:min(330px,92vw);max-height:calc(100dvh - 210px);overflow:auto;color:#fff3df;font-family:system-ui;
@@ -1455,6 +1596,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore};window.clanWeather=setWeather;
-const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
+const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('place'))setTimeout(()=>{S.res.madera+=300;S.res.piedra+=300;clanBuild(q.get('place'));const at=(q.get('placeAt')||'').split(',').map(Number);if(at.length===2&&at.every(Number.isFinite)){S.cam.x=at[0];S.cam.y=at[1];updatePlacement(at[0],at[1]);renderHUD()}},550);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
