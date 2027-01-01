@@ -16,6 +16,7 @@ const TECH=[
  {id:'talla',era:'Piedra Nueva',name:'Talla lítica',cost:3,desc:'+50% piedra/madera'},
  {id:'hacha',era:'Piedra Nueva',name:'Hacha de piedra',cost:5,req:'talla',desc:'Necesaria para talar árboles (arbustos a mano)'},
  {id:'anzuelo',era:'Piedra Nueva',name:'Anzuelo y red',cost:4,desc:'Pesca eficaz'},
+ {id:'nadar',era:'Piedra Nueva',name:'Nadar',cost:4,req:'anzuelo',desc:'Aprender a nadar (tarjeta): cruzar agua >0,50 m sin ahogarse'},
  {id:'trampas',era:'Mesolítico',name:'Trampas',cost:8,req:'talla',desc:'Caza más segura',order:['trampas','🪤 Trampas']},
  {id:'arco',era:'Mesolítico',name:'Arco',cost:10,req:'talla',desc:'Caza +100%'},
  {id:'ceramica',era:'Neolítico',name:'Cerámica',cost:14,req:'fuego',desc:'Almacén agua/comida',order:['arcilla','🏺 Arcilla']},
@@ -75,7 +76,7 @@ function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a
 function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';
  const seed=[...name].reduce((a,c)=>a+c.charCodeAt(0),0),adult=age>=16&&age<60;
  const attrs={fuerza:adult?5+(seed%3):age<13?2:3,agilidad:adult?5+(seed%4):age<13?6:3,resistencia:adult?5+((seed>>2)%3):3,percepcion:4+(seed%4),carisma:4+((seed>>3)%4)};
- return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null,attrs,attrPoints:role==='bebé'?0:5,xp:0,level:1,equip:{arma:'punos',armadura:'ninguna',escudo:'ninguno',arco:'ninguno',baston:'ninguno'},combatCd:0,atkAnim:0}}
+ return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null,attrs,attrPoints:role==='bebé'?0:5,xp:0,level:1,equip:{arma:'punos',armadura:'ninguna',escudo:'ninguno',arco:'ninguno',baston:'ninguno'},combatCd:0,atkAnim:0,swim:false,drownWarn:0,escapingWater:false}}
 const BAG_CAP=100; // unidades por bolsa
 function bagLoad(m){return Object.values(m.bag||{}).reduce((a,b)=>a+b,0)}
 function bagText(m){const e=Object.entries(m.bag||{}).filter(([,v])=>v>0);return e.length?e.map(([k,v])=>k+' '+Math.round(v)).join(', '):'vacía'}
@@ -88,7 +89,7 @@ function newState(biome){
   member('Orun','anciano','M',68,-11,12),member('Ima','anciana','F',64,5,17),
   member('Karg','hombre adulto','M',30,-3,22),member('Dun','hombre adulto','M',27,3,22),
   member('Bebé','bebé','F',1,8,19),member('Tilo','niño','M',9,-2,14),member('Luma','niña','F',8,2,14)];
- try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job;if(saved[i].attrs)m.attrs={...m.attrs,...saved[i].attrs};if(saved[i].equip)m.equip={...m.equip,...saved[i].equip};if(Number.isFinite(saved[i].attrPoints))m.attrPoints=saved[i].attrPoints;if(Number.isFinite(saved[i].xp))m.xp=saved[i].xp;if(Number.isFinite(saved[i].level))m.level=saved[i].level}})}catch(e){}
+ try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job;if(saved[i].attrs)m.attrs={...m.attrs,...saved[i].attrs};if(saved[i].equip)m.equip={...m.equip,...saved[i].equip};if(Number.isFinite(saved[i].attrPoints))m.attrPoints=saved[i].attrPoints;if(Number.isFinite(saved[i].xp))m.xp=saved[i].xp;if(Number.isFinite(saved[i].level))m.level=saved[i].level;if(saved[i].swim)m.swim=true}})}catch(e){}
  const nodes=[];
  // Bosques densos: manchas de masa arbórea, no árboles sueltos del tamaño del muñeco
  const clusters=26;
@@ -142,6 +143,12 @@ function terrainAlt(x,y){let alt={fluvial:38,bosque:120,arida:420,tundra:60}[S.b
  for(const mt of S.mountains){const d=Math.hypot(x-mt.x,y-mt.y);if(d<mt.r*1.6)alt=Math.max(alt,alt+mt.h*9*(1-d/(mt.r*1.6)))}
  if(isWater(x,y))alt-=4;return Math.round(alt)}
 function waterDepth(x,y){if(!isWater(x,y))return 0;const rx=(x-165)/42,ry=y/340;const edge=Math.max(0,1-rx*rx-ry*ry);return 2.5*Math.min(1,edge*1.35)} // metros; centro ≈2,5 m, orilla <0,50 m vadeable
+function canSwim(m){return !!(m&&m.swim)}
+function whoFor(m){return{kind:'humano',swim:canSwim(m)}}
+function nearestShore(x,y){let best=null,bd=1e18;
+ for(let r=2;r<180;r+=2)for(let a=0;a<36;a++){const nx=x+Math.cos(a/36*6.283)*r,ny=y+Math.sin(a/36*6.283)*r;
+  if(waterDepth(nx,ny)<.5&&!isBlocked(nx,ny,{kind:'humano'})){const d=r;if(d<bd){bd=d;best={x:nx,y:ny}}}}
+ return best||{x:0,y:16}}
 function windInfo(){const base={normal:8,sequia:12,lluvia:22,inundacion:26,nieve:18,frio:24,viento:42,huracan:105,tornado:80,tsunami:35}[S.weather.kind]||8;
  const dirs=['N','NE','E','SE','S','SO','O','NO'];return{kmh:base+Math.round(Math.abs(Math.sin(S.time*.05))*7),dir:dirs[((Math.floor(S.time/47)%8)+8)%8]}}
 function caregiver(){return alive().find(m=>m.job==='cuidador/a'&&m.age>=13&&((m.inside||m.sheltering)||(Math.hypot(m.x-8,m.y-19)<28&&m.order==='descansar'&&!m.returning)))}
@@ -199,7 +206,7 @@ function isBlocked(x,y,who){
  for(const mt of S.mountains)if(Math.hypot(x-mt.x,y-mt.y)<mt.r+1.2)return true;
  if(isWater(x,y)){
   if(who&&(who.kind==='animal'||who.kind==='fiera')&&who.size==='pequeno')return true;
-  if(waterDepth(x,y)>=.5)return true;
+  if(waterDepth(x,y)>=.5&&!(who&&who.kind==='humano'&&who.swim))return true; // >50 cm: solo nadando
  }
  if(Math.hypot(x,y-2)<8.5&&y<10)return true; // roca de la cueva, entrada al sur
  return false;
@@ -240,10 +247,11 @@ function findPath(sx,sy,tx,ty,who){
  return smooth;
 }
 function setDestination(m,x,y){
- const goal=nearestFree(x,y,{kind:'humano'});
- const path=findPath(m.x,m.y,goal.x,goal.y,{kind:'humano'});
+ const who=whoFor(m);
+ const goal=nearestFree(x,y,who);
+ const path=findPath(m.x,m.y,goal.x,goal.y,who);
  m.tx=goal.x;m.ty=goal.y; // destino real alcanzable: nunca dentro de montaña ni agua profunda
- if(!path){m.path=[];m.state='idle';log('⛰ '+m.name+' no encuentra paso: la montaña no se atraviesa y el agua profunda tampoco. Rodea por un puerto/vado (<0,50 m) o ordena 🛤 Camino.');return false}
+ if(!path){m.path=[];m.state='idle';log('⛰ '+m.name+' no encuentra paso: la montaña no se atraviesa y el agua de más de 0,50 m exige saber nadar. Rodea por un puerto/vado (<0,50 m), aprende 🏊 Nadar o ordena 🛤 Camino.');return false}
  m.path=path;m.state='go';return true;
 }
 // --- Combate, habilidad, equipo y atributos ---
@@ -261,6 +269,7 @@ function actionLabel(m){
  if(m.inside)return'🔔 refugiado/a en la cueva';
  if(m.sheltering)return'🔔 corriendo al refugio';
  if(m.returning)return'↩ volviendo a la cueva a depositar/comer';
+ if(waterDepth(m.x,m.y)>=.5)return canSwim(m)?'🏊 nadando (agua >0,50 m)':'🌊 ¡AHOGÁNDOSE! No sabe nadar';
  if(m.state==='fight')return'👊 luchando a puños/arma';
  if(m.state==='go')return'🚶 yendo a: '+m.order;
  if(m.state==='work')return'🛠 trabajando: '+m.order;
@@ -796,6 +805,19 @@ function tick(dt){
  // miembros
  for(const m of S.members){if(m.hp<=0)continue;
   if(m.inside){m.state='idle';if(S.fire>0)m.hp=Math.min(m.maxhp,m.hp+dt*.35);continue}
+  // Agua >50 cm: sin habilidad de nadar se ahoga muy rápido; intenta salir a la orilla.
+  if(waterDepth(m.x,m.y)>=.5&&!canSwim(m)&&m.role!=='bebé'){
+   const dmg=(m.age<13?14:m.age>60?11:9)*dt; // vida baja muy rápido ahogándose
+   m.hp-=dmg;m.drownWarn=(m.drownWarn||0)-dt;
+   if(m.drownWarn<=0){m.drownWarn=4;log('🌊 ¡'+m.name+' se está AHOGANDO en agua de '+waterDepth(m.x,m.y).toFixed(1)+' m! No sabe nadar (🏊 Conocimiento → Nadar, luego aprender en su tarjeta). Vida '+Math.max(0,Math.round(m.hp))+' y bajando muy rápido.')}
+   if(!m.escapingWater){m.escapingWater=true;const sh=nearestShore(m.x,m.y);
+    m.order='descansar';m.returning=null;m.target=null;
+    // escape directo a orilla somera/tierra, aunque el pathfinding normal bloquee el agua profunda
+    m.path=[sh];m.tx=sh.x;m.ty=sh.y;m.state='go';
+    log('🛟 '+m.name+' intenta salir a la orilla ('+Math.round(Math.hypot(sh.x-m.x,sh.y-m.y))+' m) antes de ahogarse.')}
+   if(m.hp<=0&&!m.deadLogged){m.deadLogged=true;log('☠ '+m.name+' se ha ahogado en agua de más de 0,50 m por no saber nadar.')}
+  }else if(waterDepth(m.x,m.y)<.5&&m.escapingWater){m.escapingWater=false;m.drownWarn=0;
+   if(m.hp>0)log('🛟 '+m.name+' llega a la orilla somera (<0,50 m) y deja de ahogarse. Vida '+Math.round(m.hp)+'.')}
   if(m.sick>0){m.sick-=dt;m.hp-=dt*.15}
   m.combatCd=Math.max(0,(m.combatCd||0)-dt);m.atkAnim=Math.max(0,(m.atkAnim||0)-dt*3);
   // Atacar y defenderse: puños por defecto, arma/arco/bastón si equipados.
@@ -820,11 +842,13 @@ function tick(dt){
   if(m.path&&m.path.length){const w=m.path[0];if(Math.hypot(w.x-m.x,w.y-m.y)<1.4)m.path.shift()}
   const dest=(m.path&&m.path[0])||{x:m.tx,y:m.ty};
   const dx=dest.x-m.x,dy=dest.y-m.y,d=Math.hypot(dx,dy);
-  const speed=(m.age<13?3.2:m.age>60?2.2:4.2)*(1+(m.attrs.agilidad||0)*.015)*(isWater(m.x,m.y)?.55:1)*weatherSpeed(); // m/s, agilidad y vadeo incluidos
+  const speed=(m.age<13?3.2:m.age>60?2.2:4.2)*(1+(m.attrs.agilidad||0)*.015)*(waterDepth(m.x,m.y)>=.5?.45:isWater(m.x,m.y)?.55:1)*weatherSpeed(); // nadando más lento // m/s, agilidad y vadeo incluidos
   if(d>1.0&&m.state==='go'){m.face=dx<0?-1:1;
    let nx=m.x+dx/d*speed*dt,ny=m.y+dy/d*speed*dt;
-   if(isBlocked(nx,ny,{kind:'humano'})){if(!isBlocked(nx,m.y,{kind:'humano'}))ny=m.y;else if(!isBlocked(m.x,ny,{kind:'humano'}))nx=m.x;else{nx=m.x;ny=m.y;
-     const rp=findPath(m.x,m.y,m.tx,m.ty,{kind:'humano'});if(rp)m.path=rp}}
+   const who=whoFor(m);
+   if(m.escapingWater&&isWater(nx,ny)&&waterDepth(m.x,m.y)>=.5){/* nadando a la desesperada hacia la orilla: se mueve aunque se ahogue */}
+   else if(isBlocked(nx,ny,who)){if(!isBlocked(nx,m.y,who))ny=m.y;else if(!isBlocked(m.x,ny,who))nx=m.x;else{nx=m.x;ny=m.y;
+     const rp=findPath(m.x,m.y,m.tx,m.ty,who);if(rp)m.path=rp}}
    m.x=nx;m.y=ny;risk(m,dt);if(m.sheltering&&Math.hypot(m.x,m.y-15)<9)enterCave(m)}
   else if(m.sheltering){enterCave(m)}
   else if(m.returning&&Math.hypot(m.x,m.y-15)<12){caveStop(m)}
@@ -857,7 +881,7 @@ function tick(dt){
   let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
   if(d<1.5){if(d<.01){dx=Math.random()-.5;dy=Math.random()-.5;d=Math.hypot(dx,dy)}
    const push=(1.5-d)/2;const ax=a.x-dx/d*push,ay=a.y-dy/d*push,bx=b.x+dx/d*push,by=b.y+dy/d*push;
-   if(!isBlocked(ax,ay,{kind:'humano'})){a.x=ax;a.y=ay}if(!isBlocked(bx,by,{kind:'humano'})){b.x=bx;b.y=by}}}
+   if(!isBlocked(ax,ay,whoFor(a))){a.x=ax;a.y=ay}if(!isBlocked(bx,by,whoFor(b))){b.x=bx;b.y=by}}}
  // fieras que atacan la cueva: vida y resistencia de la cueva
  S.raidTimer-=dt;
  if(S.raidTimer<=0){S.raidTimer=240+Math.random()*180;const a=Math.random()*6.283;
@@ -1135,6 +1159,13 @@ window.clanAttr=(id,attr)=>{const m=S.members.find(x=>x.id===id);if(!m||m.attrPo
  if(attr==='resistencia'){m.maxhp+=6;m.hp=Math.min(m.maxhp,m.hp+6)}
  log('⭐ '+m.name+': '+attr+' '+m.attrs[attr]+' (quedan '+m.attrPoints+' puntos).');
  saveIdentity();renderCard(true);renderHUD()};
+window.clanLearnSwim=id=>{const m=S.members.find(x=>x.id===id);if(!m||m.swim)return;
+ if(!S.tech.has('nadar')){log('🔒 Para aprender a nadar primero descubre 🏊 Nadar en Conocimiento.');return}
+ if(m.role==='bebé'){log('👶 El bebé no puede aprender a nadar: junto al fuego con cuidadora.');return}
+ if(m.attrPoints<=0){log('🏊 '+m.name+' necesita 1 punto de atributo para aprender a nadar.');return}
+ m.attrPoints--;m.swim=true;gainXp(m,15);
+ log('🏊 '+m.name+' aprende a NADAR: ya puede cruzar agua de más de 0,50 m sin ahogarse (más lento).');
+ saveIdentity();renderCard(true);renderHUD()};
 window.clanEquip=(id,slot,itemId)=>{const m=S.members.find(x=>x.id===id);if(!m)return;
  const item=EQUIP[slot]&&EQUIP[slot].items[itemId];if(!item)return;
  if(m.equip[slot]===itemId)return;
@@ -1167,6 +1198,9 @@ function renderCard(force){
  <div class="clan-card-bars">
   <span>❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp}</span><span>🍖 ${Math.round(m.satiety)}</span><span>💧 ${Math.round(m.thirst)}</span>
   <span>🎒 ${Math.round(bagLoad(m))}/${BAG_CAP} ${esc(bagText(m))}</span></div>
+ <div class="clan-card-combat">🏊 Nadar: <b>${m.swim?'sí, cruza agua >0,50 m':S.tech.has('nadar')?'no sabe · puede aprender (1 punto)':'no sabe · descubre Nadar en Conocimiento'}</b>
+ ${!m.swim?`<button ${S.tech.has('nadar')&&m.attrPoints>0&&m.role!=='bebé'?'':'disabled'} onclick="clanLearnSwim('${m.id}')">🏊 Aprender a nadar</button>`:''}
+ ${waterDepth(m.x,m.y)>=.5&&!m.swim?' · <b style="color:#ff9a8a">🌊 AHOGÁNDOSE</b>':''}</div>
  <div class="clan-card-combat">👊 Ataque ${Math.round(meleePower(m))}${rp?' · '+rp.icon+' distancia '+Math.round(rp.atk)+' ('+rp.range+' m)':''} · 🛡 Defensa ${defenseOf(m)} · bloqueo ${Math.round(blockChance(m)*100)}%</div>
  <div class="clan-attrs"><b>Atributos</b> <span class="clan-points">${m.attrPoints} puntos por repartir</span>
  ${ATTRS.map(([k,label,desc])=>`<div class="clan-attr"><span title="${desc}">${label} <b>${m.attrs[k]||0}</b></span><button ${m.attrPoints>0?'':'disabled'} onclick="clanAttr('${m.id}','${k}')" aria-label="Subir ${label}">＋</button></div>`).join('')}</div>
@@ -1205,7 +1239,7 @@ window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
 window.clanGoCave=()=>{S.cam.x=0;S.cam.y=24;S.cam.scale=Math.max(S.cam.scale,3.4);log('🕳 Cámara en tu cueva, '+S.clanName+'. Toca la cueva para ver a sus habitantes.');renderHUD()};
 window.clanCave=()=>{$('#clan-cave').style.display='flex';renderCave();renderHUD()};
 function saveIdentity(){localStorage.setItem('clan8000-name',S.clanName);
- localStorage.setItem('clan8000-members',JSON.stringify(S.members.map(m=>({name:m.name,job:m.job,attrs:m.attrs,equip:m.equip,attrPoints:m.attrPoints,xp:m.xp,level:m.level}))))}
+ localStorage.setItem('clan8000-members',JSON.stringify(S.members.map(m=>({name:m.name,job:m.job,attrs:m.attrs,equip:m.equip,attrPoints:m.attrPoints,xp:m.xp,level:m.level,swim:!!m.swim}))))}
 window.clanRenameClan=v=>{v=(v||'').trim().slice(0,40);if(v){S.clanName=v;saveIdentity();log('🏕 El clan se llama ahora '+v+'.');renderCave();renderHUD()}};
 window.clanRename=(id,v)=>{const m=S.members.find(x=>x.id===id);v=(v||'').trim().slice(0,24);
  if(m&&v){m.name=v;saveIdentity();log('✏ Nombre cambiado: '+v+' ('+m.role+').');renderHUD()}};
@@ -1421,6 +1455,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP};window.clanWeather=setWeather;
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore};window.clanWeather=setWeather;
 const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
