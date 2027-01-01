@@ -27,7 +27,7 @@ const TECH=[
  {id:'rueda',era:'Edad de los Metales',name:'Rueda y carros',cost:55,req:'aldea',desc:'Transporte pesado'}];
 let S=null,raf=0,last=0,drag=null;
 function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false}}
+function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false,inside:false,sheltering:false,preRefugeOrder:null}}
 const BAG_CAP=100; // unidades por bolsa
 function bagLoad(m){return Object.values(m.bag||{}).reduce((a,b)=>a+b,0)}
 function bagText(m){const e=Object.entries(m.bag||{}).filter(([,v])=>v>0);return e.length?e.map(([k,v])=>k+' '+Math.round(v)).join(', '):'vacía'}
@@ -79,7 +79,8 @@ function newState(biome){
  const WATERRES=['perlas','conchas','juncos','peces'];
  for(let i=0;i<38;i++){const y=(R()-.5)*600,x=165+(R()-.5)*52;
   nodes.push({kind:'agua_recurso',subtype:WATERRES[i%4],x,y,h:.5,copa:3,hp:90,maxhp:90,yield:90,respawn:0});}
- return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35},raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0};
+ members[8].inside=true; // el bebé vive junto al fuego, dentro
+ return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35,capacity:30},refuge:false,raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0};
 }
 function seasonName(){return['Primavera','Verano','Otoño','Invierno'][((S.season%4)+4)%4]}
 const FOG_CELL=8; // m por celda explorada
@@ -93,9 +94,14 @@ function terrainAlt(x,y){let alt={fluvial:38,bosque:120,arida:420,tundra:60}[S.b
 function waterDepth(x,y){if(!isWater(x,y))return 0;const rx=(x-165)/42;return (2.5*(1-rx*rx)).toFixed(1)}
 function windInfo(){const base={normal:8,sequia:12,lluvia:22,inundacion:26,nieve:18,frio:24,viento:42,huracan:105,tornado:80,tsunami:35}[S.weather.kind]||8;
  const dirs=['N','NE','E','SE','S','SO','O','NO'];return{kmh:base+Math.round(Math.abs(Math.sin(S.time*.05))*7),dir:dirs[((Math.floor(S.time/47)%8)+8)%8]}}
-function caregiver(){return alive().find(m=>m.job==='cuidador/a'&&m.age>=13&&Math.hypot(m.x-8,m.y-19)<28&&m.order==='descansar'&&!m.returning)}
+function caregiver(){return alive().find(m=>m.job==='cuidador/a'&&m.age>=13&&((m.inside||m.sheltering)||(Math.hypot(m.x-8,m.y-19)<28&&m.order==='descansar'&&!m.returning)))}
 function log(m){S.log.unshift(m);S.log=S.log.slice(0,6);renderHUD()}
 function alive(){return S.members.filter(m=>m.hp>0)}
+const CAVE_CAP=30; // la cueva solo puede tener 30 miembros dentro
+function insideMembers(){return alive().filter(m=>m.inside)}
+function shelteringMembers(){return alive().filter(m=>m.inside||m.sheltering)}
+function caveDefenseDps(){const n=insideMembers().filter(m=>m.role!=='bebé').length;return 3*n} // daño x miembros dentro
+function isSheltered(m){return !!(m.inside||m.sheltering)}
 function checkEnd(){
  const a=alive();if(S.over)return;
  const adults=a.filter(m=>m.age>=16),adultMen=a.filter(m=>m.sex==='M'&&m.age>=16&&m.age<60);
@@ -184,6 +190,7 @@ function setDestination(m,x,y){
 function giveOrder(ids,order,point){
  ids.forEach(id=>{const m=S.members.find(v=>v.id===id);if(!m||m.hp<=0)return;
   if(m.role==='bebé'&&order!=='descansar'){log('👶 El bebé no puede salir: necesita cuidados en la cueva.');return}
+  if(order!=='refugio'){m.inside=false;m.sheltering=false} // una orden nueva saca del refugio
   if(point&&order!=='explorar'&&order!=='descansar'&&!isExplored(point.x,point.y)){
    log('🌫 '+m.name+' no sabe qué hay en la niebla de guerra. Primero 🧭 Explorar hasta descubrirlo.');return}
   const t=point?nearestForOrder(order,point.x,point.y):orderTarget(order,m);
@@ -239,11 +246,51 @@ function caveStop(m){
  if(m.satiety<35&&S.res.comida<1)log('⚠ '+m.name+' sigue con hambre: no hay comida en la cueva. ¡A cazar/recolectar o morirá!');
  if(m.thirst<35&&S.res.agua<1)log('⚠ '+m.name+' sigue con sed: no hay agua en la cueva. ¡A por agua o morirá!');
  const resume=m.resumeOrder;m.returning=null;m.resumeOrder=null;
+ if(S.refuge&&(m.inside||m.sheltering)){m.inside=true;m.sheltering=false;m.order='refugio';m.state='idle';m.path=[];renderHUD();return}
  if(resume&&m.hp>0&&(m.satiety>=25||resume==='alimentos'||resume==='cazar'||resume==='pescar')&&(m.thirst>=25||resume==='agua'))giveOrder([m.id],resume);
  else{m.order='descansar';m.state='idle';m.path=[]}
  renderHUD();
 }
+function enterCave(m){
+ const inside=insideMembers().filter(x=>x.id!==m.id).length;
+ if(inside>=CAVE_CAP){m.sheltering=false;m.inside=false;m.order='descansar';m.state='idle';
+  log('🔔 La cueva está llena ('+CAVE_CAP+'/'+CAVE_CAP+'): '+m.name+' no cabe y queda fuera.');return false}
+ m.inside=true;m.sheltering=false;m.order='refugio';m.state='idle';m.path=[];m.returning=null;
+ const i=insideMembers().length-1;m.x=-6+(i%6)*2.4;m.y=13+Math.floor(i/6)*2.2;
+ if(m.role==='bebé'){m.x=8;m.y=19}
+ return true;
+}
+window.clanRefuge=()=>{
+ if(!S||S.over)return;
+ if(!S.refuge){
+  S.refuge=true;
+  const liv=alive().slice().sort((a,b)=>(a.role==='bebé'?-1:b.role==='bebé'?1:a.age-b.age));
+  let sent=0,left=[];
+  liv.forEach((m,i)=>{
+   if(m.role==='bebé'){m.inside=true;m.sheltering=false;m.order='refugio';sent++;return}
+   if(sent>=CAVE_CAP){left.push(m.name);return}
+   sent++;m.preRefugeOrder=(m.order&&m.order!=='descansar'&&m.order!=='refugio')?m.order:m.preRefugeOrder;
+   m.returning=null;m.resumeOrder=null;m.sheltering=true;m.inside=false;m.order='refugio';m.work=0;
+   const ang=(i%10)/10*6.283;
+   setDestination(m,Math.cos(ang)*6,15+Math.sin(ang)*3.5);
+  });
+  log('🔔 ¡Campana de refugio! El clan entra en la cueva ('+Math.min(sent,CAVE_CAP)+'/'+CAVE_CAP+'): dentro se mitiga el daño ambiental y los depredadores no devoran. Defensa desde dentro: 3 × miembros dentro.'+(left.length?' No caben y quedan fuera: '+left.join(', ')+'.':''));
+ }else{
+  S.refuge=false;
+  alive().filter(m=>m.inside||m.sheltering).forEach((m,i)=>{
+   if(m.role==='bebé'){m.inside=true;m.order='refugio';return}
+   m.inside=false;m.sheltering=false;
+   const ang=i/10*6.283;setDestination(m,Math.cos(ang)*14,22+Math.sin(ang)*6);
+   const resume=m.preRefugeOrder;m.preRefugeOrder=null;
+   if(resume)setTimeout(()=>{if(S&&!S.refuge&&m.hp>0)giveOrder([m.id],resume)},600);
+   else m.order='descansar';
+  });
+  log('🔕 Fin del refugio: el clan sale de la cueva y retoma sus órdenes.');
+ }
+ renderHUD();
+};
 function risk(m,dt){
+ if(isSheltered(m))return; // dentro de la cueva no devoran depredadores ni castiga el entorno
  const danger=(m.age<13?3:m.age>60?1.6:1)*(S.season===3?1.8:1);
  if(Math.random()<dt*0.0016*danger&&Math.hypot(m.x,m.y)>35){
   const dmg=8+Math.random()*22;m.hp-=dmg;
@@ -299,18 +346,18 @@ function tickWeather(dt){
  w.timer+=dt;
  // fenómenos móviles
  if(w.kind==='tornado'){w.x+=dt*9;w.y+=Math.sin(S.time*.5)*dt*14;
-  for(const m of alive())if(Math.hypot(m.x-w.x,m.y-w.y)<16)m.hp-=dt*22;
+  for(const m of alive())if(!m.inside&&Math.hypot(m.x-w.x,m.y-w.y)<16)m.hp-=dt*22;
   for(const n of S.nodes)if(n.hp>0&&Math.hypot(n.x-w.x,n.y-w.y)<14)n.hp-=dt*30;
   S.pathsBuilt=S.pathsBuilt.filter(p=>Math.hypot(p.x-w.x,p.y-w.y)>12);
   if(Math.hypot(w.x,w.y-4)<20)S.cave.hp-=dt*6*(1-S.cave.resistance/100);
   if(w.x>300)setWeather('normal');}
  if(w.kind==='tsunami'){w.x-=dt*16;
-  for(const m of alive())if(Math.abs(m.x-w.x)<12&&m.x>40)m.hp-=dt*26;
+  for(const m of alive())if(!m.inside&&Math.abs(m.x-w.x)<12&&m.x>40)m.hp-=dt*26;
   if(w.x<40&&!w.hit){w.hit=1;S.res.comida=Math.max(0,S.res.comida-15);S.res.madera=Math.max(0,S.res.madera-10);
    S.cave.hp-=40*(1-S.cave.resistance/100);log('🌊 La ola golpea el campamento: -comida, -madera y daño a la cueva.')}
   if(w.x<-60)setWeather('normal');}
  if(w.timer<5)return;w.timer=0; // efectos cada 5 s de juego
- const outside=alive().filter(m=>Math.hypot(m.x,m.y)>30);
+ const outside=alive().filter(m=>!m.inside&&Math.hypot(m.x,m.y)>30);
  switch(w.kind){
   case 'sequia':S.res.agua=Math.max(0,S.res.agua-2.2);
    S.nodes.forEach(n=>{if(n.kind==='arbusto'&&n.hp>0)n.hp-=2});
@@ -318,11 +365,11 @@ function tickWeather(dt){
   case 'lluvia':S.res.agua+=3;S.fire=Math.max(0,S.fire-7);
    if(Math.random()<.3)log('🌧 Lluvia extrema: +agua, fuego débil y barro.');break;
   case 'inundacion':S.res.comida=Math.max(0,S.res.comida-2);
-   alive().forEach(m=>{if(m.x>95)m.hp-=11});
+   alive().forEach(m=>{if(!m.inside&&m.x>95)m.hp-=11});
    S.pathsBuilt=S.pathsBuilt.filter(p=>p.x<110);
    log('🌊 Inundación: comida pudriéndose y peligro junto al río.');break;
   case 'nieve':outside.forEach(m=>m.hp-=1.6);S.fire=Math.max(0,S.fire-3);break;
-  case 'frio':alive().forEach(m=>{if(Math.hypot(m.x,m.y)>24||S.fire<=0)m.hp-=3.2});
+  case 'frio':alive().forEach(m=>{if(!m.inside&&(Math.hypot(m.x,m.y)>24||S.fire<=0))m.hp-=3.2});
    if(S.fire>0&&S.res.madera>=1)S.res.madera-=1;break;
   case 'viento':S.fire=Math.max(0,S.fire-5);break;
   case 'huracan':outside.forEach(m=>m.hp-=9);
@@ -434,7 +481,7 @@ function draw(){
  for(const b of S.buildings)ents.push({d:b.x+b.y,kind:'casa',o:b});
  ents.push({d:14,kind:'cueva',o:S.cave});
  for(const f of S.hostiles)ents.push({d:f.x+f.y,kind:'fiera',o:f});
- for(const m of S.members)if(m.hp>0)ents.push({d:m.x+m.y,kind:'miembro',o:m});
+ for(const m of S.members)if(m.hp>0&&(!m.inside||m.role==='bebé'))ents.push({d:m.x+m.y,kind:'miembro',o:m});
  ents.sort((a,b)=>a.d-b.d);
  for(const e of ents){const o=e.o;const[x,y]=P(o.x||0,o.y||0);
   if(x<-300*dpr||y<-360*dpr||x>W+300*dpr||y>H+200*dpr)continue;
@@ -516,7 +563,7 @@ function draw(){
    ctx.fillStyle=S.cave.hp>S.cave.maxhp*.5?'#e8a24a':S.cave.hp>S.cave.maxhp*.25?'#ffd76a':'#ff7b72';
    ctx.fillRect(bx,by,bw*Math.max(0,S.cave.hp/S.cave.maxhp),7*dpr);
    ctx.fillStyle='#fff';ctx.font=`${10*dpr}px sans-serif`;
-   ctx.fillText('❤ '+Math.max(0,Math.round(S.cave.hp))+'/'+S.cave.maxhp+' · 🛡 resistencia '+S.cave.resistance+'%',B[0],by+18*dpr);
+   ctx.fillText('❤ '+Math.max(0,Math.round(S.cave.hp))+'/'+S.cave.maxhp+' · 🛡'+S.cave.resistance+'% · 🔔 dentro '+insideMembers().length+'/'+CAVE_CAP+' · 🏹'+caveDefenseDps()+'/s',B[0],by+18*dpr);
   }else if(e.kind==='casa'){
    diamond(o.x,o.y,7,'rgba(150,118,76,.9)');shadow(o.x,o.y,5.5,.3);
    if(!drawSprite(ctx,'tienda',x,y+3*sc,13*sc,11*sc)){ctx.fillStyle='#8a6238';ctx.fillRect(x-4*sc,y-3*sc,8*sc,6*sc)}
@@ -642,7 +689,7 @@ function tick(dt){
  }
  S.consumeTimer+=dt;
  if(S.consumeTimer>=45){S.consumeTimer=0;
-  if(S.season===3&&S.fire<=0){alive().forEach(m=>m.hp-=6);log('🥶 Frío invernal sin fuego: daño a todo el clan.')}
+  if(S.season===3&&S.fire<=0){alive().forEach(m=>m.hp-=m.inside?1.5:6);log('🥶 Frío invernal sin fuego: daño fuera; dentro de la cueva se mitiga.')}
  }
  // Bebé junto al fuego: siempre con cuidadora cerca o muere
  {const baby=S.members.find(m=>m.role==='bebé');
@@ -656,6 +703,7 @@ function tick(dt){
  for(const n of S.nodes){if(n.hp<=0&&n.respawn>0&&!n.built){n.respawn-=dt;if(n.respawn<=0){n.hp=n.maxhp}}}
  // miembros
  for(const m of S.members){if(m.hp<=0)continue;
+  if(m.inside){m.state='idle';if(S.fire>0)m.hp=Math.min(m.maxhp,m.hp+dt*.35);continue}
   if(m.sick>0){m.sick-=dt;m.hp-=dt*.15}
   if(m.path&&m.path.length){const w=m.path[0];if(Math.hypot(w.x-m.x,w.y-m.y)<1.4)m.path.shift()}
   const dest=(m.path&&m.path[0])||{x:m.tx,y:m.ty};
@@ -665,7 +713,8 @@ function tick(dt){
    let nx=m.x+dx/d*speed*dt,ny=m.y+dy/d*speed*dt;
    if(isBlocked(nx,ny)){if(!isBlocked(nx,m.y))ny=m.y;else if(!isBlocked(m.x,ny))nx=m.x;else{nx=m.x;ny=m.y;
      const rp=findPath(m.x,m.y,m.tx,m.ty);if(rp)m.path=rp}}
-   m.x=nx;m.y=ny;risk(m,dt)}
+   m.x=nx;m.y=ny;risk(m,dt);if(m.sheltering&&Math.hypot(m.x,m.y-15)<9)enterCave(m)}
+  else if(m.sheltering){enterCave(m)}
   else if(m.returning&&Math.hypot(m.x,m.y-15)<12){caveStop(m)}
   else if(m.order!=='descansar'&&!m.returning){
    if(m.order==='explorar'){m.state='idle';const t=orderTarget('explorar',m);
@@ -692,8 +741,13 @@ function tick(dt){
   S.hostiles.push({x:Math.cos(a)*150,y:Math.sin(a)*150,hp:70,maxhp:70,kind:Math.random()<.5?'lobo':'oso',atk:0});
   log('🐺 ¡Una fiera se acerca a la cueva! Los defensores la frenan; la cueva resiste.')}
  for(const f of S.hostiles){if(f.hp<=0)continue;
-  const defenders=alive().filter(m=>m.job==='defensor/a'&&Math.hypot(m.x-f.x,m.y-f.y)<26);
+  const defenders=alive().filter(m=>!m.inside&&m.job==='defensor/a'&&Math.hypot(m.x-f.x,m.y-f.y)<26);
   defenders.forEach(m=>{f.hp-=dt*7;if(Math.random()<dt*.02)m.hp-=3});
+  // Desde dentro de la cueva infligen daño multiplicado por el nº de miembros dentro
+  const insideN=insideMembers().filter(m=>m.role!=='bebé').length;
+  if(insideN>0&&Math.hypot(f.x,f.y-4)<58){const dps=caveDefenseDps();f.hp-=dps*dt;
+   f.defLog=(f.defLog||0)-dt;
+   if(f.defLog<=0){f.defLog=6;log('🏹 Defensa desde la cueva: '+insideN+' dentro × 3 = '+dps+' daño/s contra la fiera.')}}
   const d=Math.hypot(f.x,f.y-4);
   if(d>17){const nx=f.x-f.x/d*3.4*dt,ny=f.y-(f.y-4)/d*3.4*dt;if(!isBlocked(nx,ny)){f.x=nx;f.y=ny}}
   else{f.atk+=dt;if(f.atk>=1){f.atk=0;const dmg=Math.max(1,Math.round(7*(1-S.cave.resistance/100)));
@@ -750,7 +804,8 @@ function autoOrders(){autoT+=1;if(autoT<50)return;autoT=0;
  // siempre una cuidadora con el bebé junto al fuego
  if(!caregiver()){const cg=alive().find(m=>m.age>=13&&(m.job==='cuidador/a'||m.sex==='F'||m.age>60));
   if(cg){cg.job='cuidador/a';cg.order='descansar';cg.returning=null;setDestination(cg,5,17);log('👶 '+cg.name+' se queda de cuidadora junto al fuego con el bebé.')}}
- alive().filter(m=>m.state==='idle'&&!m.returning&&m.role!=='bebé'&&m.satiety>=30&&m.thirst>=30&&!(m.job==='cuidador/a'&&Math.hypot(m.x-8,m.y-19)<28)).forEach((m,i)=>{
+ if(S.refuge)return;
+ alive().filter(m=>m.state==='idle'&&!m.returning&&!m.inside&&!m.sheltering&&m.role!=='bebé'&&m.satiety>=30&&m.thirst>=30&&!(m.job==='cuidador/a'&&Math.hypot(m.x-8,m.y-19)<28)).forEach((m,i)=>{
   const safe=m.age<13||m.age>60;const pref=ROLE_ORDER[m.job];
   const ord=safe?(i%2?'alimentos':'agua'):(pref&&pref!=='descansar'?pref:needs[i%needs.length]);
   if(orderTarget(ord,m))giveOrder([m.id],ord);else giveOrder([m.id],'explorar');});
@@ -770,12 +825,13 @@ function renderHUD(){
  const resEl=$('#clan-resources');
  if(resEl)resEl.innerHTML=`<b>🏕 Recursos del clan</b><div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span>🟡oro ${Math.floor(S.res.oro||0)}</span><span>⚪plata ${Math.floor(S.res.plata||0)}</span><span>🔩hierro ${Math.floor(S.res.hierro||0)}</span><span>⚫carbón ${Math.floor(S.res.carbon||0)}</span><span>🟠bronce ${Math.floor(S.res.bronce||0)}</span><span>🏺arcilla ${Math.floor(S.res.arcilla||0)}</span><span>🏖arena ${Math.floor(S.res.arena||0)}</span><span>🦪perlas ${Math.floor(S.res.perlas||0)}</span><span>🐚conchas ${Math.floor(S.res.conchas||0)}</span><span>🌾juncos ${Math.floor(S.res.juncos||0)}</span></div>
  <button id="clan-auto-btn" onclick="clanAuto()">${S.auto?'⏸ Automático ON':'▶ Automático'}</button>
+ <button id="clan-refuge-btn" onclick="clanRefuge()">${S.refuge?'🔕 Salir del refugio':'🔔 Refugio'} (${insideMembers().length}/${CAVE_CAP})</button>
  <button onclick="clanOrder('explorar')">🧭 Explorar</button>
  <button onclick="clanSound()">${soundOn?'🔊 Mar/gaviotas':'🔇 Mar/gaviotas'}</button>`;
  el.innerHTML=`<div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span class="clan-res-wide">👥 ${alive().length}/11 · 🎒 en bolsas ${Math.round(alive().reduce((a,m)=>a+bagLoad(m),0))} · 🕳❤${Math.max(0,Math.round(S.cave.hp))} 🛡${S.cave.resistance}%</span></div>
- <div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ${m.role} · ❤${Math.round(m.hp)} · 🎒${Math.round(bagLoad(m))}/${BAG_CAP}${bagLoad(m)?' ('+bagText(m)+')':''} · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.returning?'↩ cueva':m.order}</button>`).join(''):'Selecciona un miembro'}</div>
+ <div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ${m.role} · ❤${Math.round(m.hp)} · 🎒${Math.round(bagLoad(m))}/${BAG_CAP}${bagLoad(m)?' ('+bagText(m)+')':''} · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.inside?'🔔 dentro cueva':m.sheltering?'🔔 a refugiarse':m.returning?'↩ cueva':m.order}</button>`).join(''):'Selecciona un miembro'}</div>
  <div class="clan-orders">${ordersAvailable().map(([id,label])=>`<button onclick="clanOrder('${id}')">${label}</button>`).join('')}
- <button onclick="clanGoCave()">🕳 Ir a la cueva</button><button onclick="clanCave()">👥 Habitantes</button><button onclick="clanTech()">🌳 Conocimiento</button>
+ <button onclick="clanRefuge()">${S.refuge?'🔕 Salir refugio':'🔔 Campana refugio'} ${insideMembers().length}/${CAVE_CAP}</button><button onclick="clanGoCave()">🕳 Ir a la cueva</button><button onclick="clanCave()">👥 Habitantes</button><button onclick="clanTech()">🌳 Conocimiento</button>
  <button onclick="clanAuto()">${S.auto?'⏸ Automático ON':'▶ Automático'}</button>
  <button onclick="clanSpeed()">⏩ x${S.speed}</button><button onclick="clanFire()">🔥 Reavivar</button></div>
  <div class="clan-log">${S.log[0]||''}</div>`;
@@ -886,14 +942,16 @@ function renderCave(){const el=$('#clan-cave-body');if(!el||!S)return;
   <input id="clan-name-input" value="${esc(S.clanName)}" maxlength="40" onchange="clanRenameClan(this.value)"></label>
  <div class="clan-cave-hp"><div style="width:${Math.max(0,S.cave.hp/S.cave.maxhp*100)}%"></div></div>
  <p>🕳 Vida de la cueva <b>${Math.max(0,Math.round(S.cave.hp))}/${S.cave.maxhp}</b> · 🛡 Resistencia <b>${S.cave.resistance}%</b> (reduce el daño de fieras y ataques) · 🔥 Fuego ${Math.round(S.fire)}%</p>
+ <p>🔔 <b>Refugio: ${insideMembers().length}/${CAVE_CAP} dentro</b> (máximo 30). Dentro se mitiga el daño ambiental y los depredadores no devoran; desde dentro infligen <b>3 × miembros dentro = ${caveDefenseDps()} daño/s</b> a las fieras cercanas. Pulsa Esc para cerrar menús.</p>
  <div class="clan-orders"><button onclick="clanRepair()">🛠 Reparar (15🪵 10🪨)</button>
  <button onclick="clanReinforce()">🛡 Reforzar (25🪨)</button>
+ <button onclick="clanRefuge()">${S.refuge?'🔕 Salir del refugio':'🔔 Campana: refugiarse'}</button>
  <button onclick="clanGoCave();clanClose('clan-cave')">🕳 Ir a la cueva</button></div>
  <p>🎒 Cada miembro lleva una bolsa compartida de <b>100 unidades</b> entre agua, comida y material: al llenarse vuelve a la cueva a depositar, y puede comer/beber de lo que lleva, reduciendo su carga y su depósito. Comen y beben en la cueva del almacén; sin comida o agua pierden salud y mueren de hambre/sed.</p><p>4 mujeres · 2 ancianos · 2 hombres adultos · 3 niños (bebé, niño y niña). Cambia nombres y da un rol a cada habitante: el rol manda en modo automático y los defensores protegen la cueva. Regla visible: sin hombre adulto vivo, o solo niños, o un solo miembro, la partida termina.</p>
  <div id="clan-members">${S.members.map(m=>`<div class="clan-member ${S.selected.has(m.id)?'sel':''}">
   <button onclick="clanSelect('${m.id}');renderCave()">${m.hp<=0?'☠':m.sex==='F'?'♀':'♂'} Seleccionar</button>
   <input value="${esc(m.name)}" maxlength="24" aria-label="Nombre" onchange="clanRename('${m.id}',this.value)">
-  <span>${m.role}, ${m.age} años · ❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp} · 🎒 ${Math.round(bagLoad(m))}/${BAG_CAP} (${bagText(m)}) · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.returning?'volviendo a la cueva':m.order}</span>
+  <span>${m.role}, ${m.age} años · ❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp} · 🎒 ${Math.round(bagLoad(m))}/${BAG_CAP} (${bagText(m)}) · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.inside?'🔔 dentro de la cueva':m.sheltering?'🔔 yendo al refugio':m.returning?'volviendo a la cueva':m.order}</span>
   <select aria-label="Rol en el clan" onchange="clanRole('${m.id}',this.value)">
    ${CLAN_ROLES.map(r=>`<option ${r===m.job?'selected':''}>${r}</option>`).join('')}</select></div>`).join('')}</div>`;}
 window.renderCave=renderCave;window.__clanState=()=>S;window.__bagLoad=bagLoad;window.__caveStop=caveStop;window.__goCave=goCave;window.__consumeFromBag=consumeFromBag;
@@ -902,6 +960,15 @@ window.clanTech=()=>{const t=$('#clan-tech');t.style.display='flex';
   return`<button ${can?'':'disabled'} onclick="clanUnlock('${x.id}')">${has?'✅':can?'🔓':'🔒'} <b>${x.name}</b> · ${x.era} · 🧠${x.cost}<br><small>${x.desc}${x.req?' · requiere '+x.req:''}</small></button>`}).join('')};
 window.clanUnlock=id=>{const t=TECH.find(x=>x.id===id);if(t&&S.knowledge>=t.cost){S.knowledge-=t.cost;S.tech.add(id);log('🌳 Conocimiento: '+t.name+' ('+t.era+')');clanTech();renderHUD()}};
 window.clanClose=id=>{document.getElementById(id).style.display='none'};
+window.clanCloseMenus=()=>{let closed=0;
+ document.querySelectorAll('.clan-modal').forEach(m=>{if(m.id!=='clan-end'&&m.style.display==='flex'){m.style.display='none';closed++}});
+ const a=$('#clan-alert');if(a&&a.style.display==='block'){a.style.display='none';closed++}
+ if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
+ if(!closed&&S&&S.selected.size){S.selected.clear();closed++}
+ if(S)renderHUD();return closed};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'||e.key==='Esc'){e.preventDefault();window.clanCloseMenus()}
+});
 function screenToWorld(cv,clientX,clientY){const r=cv.getBoundingClientRect();
  const sx=(clientX-r.left-r.width/2)/S.cam.scale,sy=(clientY-r.top-r.height/2)/S.cam.scale;
  const a=sx/ISO_X,b=sy/ISO_Y; // a=dx-dy, b=dx+dy
@@ -1033,6 +1100,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater};window.clanWeather=setWeather;
-const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450)},300);
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP};window.clanWeather=setWeather;
+const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600)},300);
 })();
