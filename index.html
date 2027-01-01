@@ -2759,20 +2759,36 @@ function startIntroMusic(){
     if(introAudioCtx){ if(introAudioCtx.state==='suspended') introAudioCtx.resume(); return; }
     const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
     const ctx=new AC(); introAudioCtx=ctx;
-    const master=ctx.createGain(); master.gain.value=0; master.connect(ctx.destination); introMaster=master;
-    master.gain.linearRampToValueAtTime(.16,ctx.currentTime+2.5);
-    // Drone grave de intriga: La + Si bemol, disonancia lenta
-    [[55,'sine',.5],[110,'triangle',.16],[58.27,'sine',.22]].forEach(([f,t,g])=>{const o=ctx.createOscillator(),gn=ctx.createGain();o.type=t;o.frequency.value=f;gn.gain.value=g;o.connect(gn);gn.connect(master);o.start();});
-    const lfo=ctx.createOscillator(),lfoG=ctx.createGain();lfo.frequency.value=.07;lfoG.gain.value=.035;lfo.connect(lfoG);lfoG.connect(master.gain);lfo.start();
-    // Viento / fuego: ruido filtrado
-    const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);let last=0;
-    for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2;}
+    // Cadena limpia: compresor suave + filtro general, sin saturación ni chasquidos
+    const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-24; comp.knee.value=24; comp.ratio.value=4; comp.attack.value=.08; comp.release.value=.5; comp.connect(ctx.destination);
+    const master=ctx.createGain(); master.gain.value=0; master.connect(comp); introMaster=master;
+    master.gain.linearRampToValueAtTime(.14,ctx.currentTime+3);
+    const lp=ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1400; lp.Q.value=.4; lp.connect(master);
+    // Eco de cueva muy suave para arpa/flauta
+    const delay=ctx.createDelay(1); delay.delayTime.value=.38;
+    const fb=ctx.createGain(); fb.gain.value=.22;
+    const wet=ctx.createGain(); wet.gain.value=.18;
+    const df=ctx.createBiquadFilter(); df.type='lowpass'; df.frequency.value=900;
+    delay.connect(df); df.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
+    // Drone grave limpio: La + quinta, solo senos, respiración lenta
+    [[55,.34],[82.41,.13],[110,.07]].forEach(([f,g])=>{const o=ctx.createOscillator(),gn=ctx.createGain();o.type='sine';o.frequency.value=f;gn.gain.value=g;o.connect(gn);gn.connect(lp);o.start();});
+    const lfo=ctx.createOscillator(),lfoG=ctx.createGain();lfo.frequency.value=.05;lfoG.gain.value=.018;lfo.connect(lfoG);lfoG.connect(master.gain);lfo.start();
+    // Viento/fuego: ruido marrón muy bajo, bucle largo con fundido en los extremos (sin corte audible)
+    const len=ctx.sampleRate*6,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);let last=0;
+    for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.015*w)/1.015;d[i]=last*2.2;}
+    const fade=Math.floor(ctx.sampleRate*.8);
+    for(let i=0;i<fade;i++){const k=i/fade; d[i]=d[i]*k+d[len-fade+i]*(1-k);}
     const noise=ctx.createBufferSource();noise.buffer=buf;noise.loop=true;
-    const nf=ctx.createBiquadFilter();nf.type='lowpass';nf.frequency.value=420;
-    const ng=ctx.createGain();ng.gain.value=.5;noise.connect(nf);nf.connect(ng);ng.connect(master);noise.start();
-    const pulse=()=>{if(!introAudioCtx||!introSoundOn)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(72,t);o.frequency.exponentialRampToValueAtTime(38,t+.55);g.gain.setValueAtTime(.9,t);g.gain.exponentialRampToValueAtTime(.001,t+.7);o.connect(g);g.connect(master);o.start(t);o.stop(t+.75);};
-    const pluck=()=>{if(!introAudioCtx||!introSoundOn)return;const notes=[220,261.63,311.13,196,164.81],t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter();o.type='triangle';o.frequency.value=notes[Math.floor(Math.random()*notes.length)];f.type='lowpass';f.frequency.value=900;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+2.4);o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+2.5);};
-    pulse(); introTimers.push(setInterval(pulse,2600)); introTimers.push(setInterval(pluck,5200)); setTimeout(pluck,1800);
+    const nf=ctx.createBiquadFilter();nf.type='lowpass';nf.frequency.value=260;nf.Q.value=.3;
+    const ng=ctx.createGain();ng.gain.value=.10;noise.connect(nf);nf.connect(ng);ng.connect(master);noise.start();
+    const nlfo=ctx.createOscillator(),nlfoG=ctx.createGain();nlfo.frequency.value=.09;nlfoG.gain.value=.035;nlfo.connect(nlfoG);nlfoG.connect(ng.gain);nlfo.start();
+    // Pulso tribal grave y redondo, sin golpe áspero
+    const pulse=()=>{if(!introAudioCtx||!introSoundOn)return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(64,t);o.frequency.exponentialRampToValueAtTime(42,t+.5);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.42,t+.035);g.gain.exponentialRampToValueAtTime(.001,t+.85);o.connect(g);g.connect(master);o.start(t);o.stop(t+.9);};
+    // Nota espaciada tipo arpa/flauta: fundamental + armónico suave, ataque lento
+    const scale=[220,261.63,329.63,392,196,164.81];let ni=0;
+    const pluck=()=>{if(!introAudioCtx||!introSoundOn)return;const f=scale[ni++%scale.length],t=ctx.currentTime;
+      [[f,.11,'sine'],[f*2,.028,'sine'],[f*3,.008,'triangle']].forEach(([fr,g0,ty])=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=ty;o.frequency.value=fr;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(g0,t+.09);g.gain.exponentialRampToValueAtTime(.001,t+3.2);o.connect(g);g.connect(lp);g.connect(delay);o.start(t);o.stop(t+3.3);});};
+    pulse(); introTimers.push(setInterval(pulse,3200)); introTimers.push(setInterval(pluck,6400)); setTimeout(pluck,2400);
   }catch(e){}
 }
 function stopIntroMusic(){introTimers.forEach(clearInterval);introTimers=[];if(introAudioCtx&&introMaster){try{introMaster.gain.linearRampToValueAtTime(0,introAudioCtx.currentTime+.8);const c=introAudioCtx;setTimeout(()=>{try{c.close();}catch(e){}},900);}catch(e){}introAudioCtx=null;introMaster=null;}}
