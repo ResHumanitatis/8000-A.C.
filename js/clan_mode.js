@@ -35,9 +35,9 @@ const BUILDINGS=[
  {id:'cabana',cat:'vivienda',icon:'🏠',name:'Cabaña',era:'Neolítico',req:'aldea',cost:{madera:30,piedra:10},desc:'Vivienda de aldea · +8 plazas',housing:8},
  {id:'casa_piedra',cat:'vivienda',icon:'🏡',name:'Casa de piedra',era:'Neolítico',req:'ceramica',cost:{piedra:45,madera:15,arcilla:10},desc:'Resistente · +12 plazas',housing:12},
  {id:'centro_urbano',cat:'vivienda',icon:'🏛',name:'Centro urbano',era:'Edad de los Metales',req:'rueda',cost:{madera:120,piedra:120,arcilla:40},desc:'Corazón de la ciudad · +30 plazas',housing:30},
- {id:'sendero',cat:'caminos',icon:'👣',name:'Sendero',era:'Piedra Nueva',cost:{},desc:'Paso abierto junto a la cueva'},
- {id:'camino_piedra',cat:'caminos',icon:'🛤',name:'Camino de piedra',era:'Neolítico',req:'aldea',cost:{piedra:30},desc:'Vía firme de la aldea'},
- {id:'puente',cat:'caminos',icon:'🌉',name:'Puente',era:'Edad de los Metales',req:'rueda',cost:{madera:60,piedra:20},desc:'Cruza el río'},
+ {id:'sendero',cat:'caminos',icon:'👣',name:'Sendero',era:'Piedra Nueva',cost:{},desc:'Tramo de 30 m girable (R) · +20% velocidad al pisarlo'},
+ {id:'camino_piedra',cat:'caminos',icon:'🛤',name:'Camino de piedra',era:'Neolítico',req:'aldea',cost:{piedra:30},desc:'Empedrado girable (R) · +30% velocidad al pisarlo'},
+ {id:'puente',cat:'caminos',icon:'🌉',name:'Puente',era:'Edad de los Metales',req:'rueda',cost:{madera:60,piedra:20},desc:'Cruza el río, girable (R) · +30% velocidad'},
  {id:'taller_litico',cat:'talleres',icon:'🪓',name:'Taller lítico',era:'Piedra Nueva',req:'talla',cost:{piedra:15,madera:10},desc:'Herramientas de piedra · +🧠'},
  {id:'horno',cat:'talleres',icon:'🏺',name:'Horno de cerámica',era:'Neolítico',req:'ceramica',cost:{arcilla:25,piedra:15},desc:'Vasijas y almacén · +🧠'},
  {id:'fragua_cobre',cat:'talleres',icon:'🔥',name:'Fragua de cobre',era:'Edad de los Metales',req:'cobre',cost:{piedra:40,carbon:10},desc:'Metalurgia inicial · +🧠'},
@@ -201,6 +201,12 @@ function orderTarget(order,m){
 // --- Colisiones y pathfinding A* (montañas/río/cueva impracticables) ---
 const GRID=4,BOUND=320;
 function onBuiltPath(x,y){return S.pathsBuilt.some(p=>Math.hypot(p.x-x,p.y-y)<5)}
+function pathSpeedAt(x,y){ // camino +20%, empedrado/puente +30%
+ let bonus=1;
+ for(const p of S.pathsBuilt){if(Math.hypot(p.x-x,p.y-y)<5){
+  if(p.kind==='camino_piedra'||p.kind==='puente')return 1.30;
+  bonus=1.20}}
+ return bonus}
 // who: {kind:'humano'} | {kind:'animal',size:'pequeno'|'mediano'|'grande'} | {kind:'fiera',size:...}
 // Agua: solo se vadea con profundidad <0,50 m; animales pequeños no entran nunca.
 // Montañas: base visual completa impracticable (salvo camino/puente construido).
@@ -238,7 +244,7 @@ function findPath(sx,sy,tx,ty,who){
    const nx=cur.x+dx,ny=cur.y+dy;
    if(isBlocked(nx*GRID,ny*GRID,who))continue;
    if(dx&&dy&&(isBlocked((cur.x+dx)*GRID,cur.y*GRID,who)||isBlocked(cur.x*GRID,(cur.y+dy)*GRID,who)))continue;
-   const ng=(gs.get(key(cur.x,cur.y))||0)+Math.hypot(dx,dy);
+   const ng=(gs.get(key(cur.x,cur.y))||0)+Math.hypot(dx,dy)/pathSpeedAt(nx*GRID,ny*GRID); // rutas por camino/empedrado
    if(ng<(gs.get(key(nx,ny))??1e18)){gs.set(key(nx,ny),ng);came.set(key(nx,ny),cur);open.set(key(nx,ny),{x:nx,y:ny})}
   }
  }
@@ -611,7 +617,12 @@ function draw(){
  {const[x,y]=P(150,-14);ctx.fillStyle='rgba(255,255,255,.85)';ctx.font=`${12*dpr}px sans-serif`;ctx.textAlign='center';
   ctx.fillText('💧 río/mar · vado <0,50 m · centro '+waterDepth(165,0).toFixed(1)+' m',x,y)}
  // caminos construidos: losas de tierra en rombo
- for(const p of S.pathsBuilt)diamond(p.x,p.y,4.6,'rgba(178,140,90,.9)');
+ for(const p of S.pathsBuilt){
+  if(p.kind==='camino_piedra'){diamond(p.x,p.y,4.6,'rgba(150,148,140,.95)');
+   diamond(p.x,p.y,2.6,'rgba(120,118,110,.95)')} // empedrado
+  else if(p.kind==='puente'){diamond(p.x,p.y,4.6,'rgba(122,84,48,.97)');
+   diamond(p.x,p.y,2.4,'rgba(150,108,64,.97)')} // tablones
+  else diamond(p.x,p.y,4.6,'rgba(178,140,90,.9)')} // sendero
  // entidades ordenadas por profundidad isométrica (x+y): lo de delante tapa lo de detrás
  const ents=[];
  for(const mt of S.mountains)ents.push({d:mt.x+mt.y,kind:'montana',o:mt});
@@ -804,7 +815,7 @@ function draw(){
  // FANTASMA DE CONSTRUCCIÓN sobre la niebla: verde válido / rojo inválido
  if(S.buildPlacement){const pl=S.buildPlacement,b=BUILDINGS.find(v=>v.id===pl.id);
   if(b){const r=buildRadius(b),col=pl.valid?'46,220,110':'255,80,60';
-   if(b.cat==='caminos'){const pts=pathSegmentPoints(b,pl.x,pl.y);
+   if(b.cat==='caminos'){const pts=pathSegmentPoints(b,pl.x,pl.y,pl.rot||0);
     ctx.strokeStyle='rgba('+col+',.95)';ctx.lineWidth=Math.max(3,4.6*sc);ctx.lineCap='round';
     ctx.beginPath();pts.forEach((pt,i)=>{const[sx,sy]=P(pt.x,pt.y);i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy)});ctx.stroke();
     pts.forEach(pt=>diamond(pt.x,pt.y,4.6,'rgba('+col+',.35)'));
@@ -815,7 +826,7 @@ function draw(){
    const[gx,gy]=P(pl.x,pl.y);
    ctx.font=`${Math.max(20,7*sc)}px sans-serif`;ctx.textAlign='center';
    ctx.globalAlpha=.9;ctx.fillText(b.icon,gx,gy-2*sc);ctx.globalAlpha=1;
-   const label=(pl.valid?'✅ ':'⛔ ')+b.name+(pl.valid?(pl.confirm?' · confirma abajo':' · clic para construir'):' · '+pl.reason);
+   const label=(pl.valid?'✅ ':'⛔ ')+b.name+(b.cat==='caminos'?' · '+rotLabel(pl.rot||0)+' · '+(b.id==='sendero'?'+20% velocidad':'+30% velocidad')+' · R gira':'')+(pl.valid?(pl.confirm?' · confirma abajo':' · clic para construir'):' · '+pl.reason);
    ctx.font=`bold ${12*dpr}px sans-serif`;
    const tw=ctx.measureText(label).width+16*dpr;
    ctx.fillStyle=pl.valid?'rgba(12,60,28,.88)':'rgba(80,16,10,.9)';
@@ -830,6 +841,9 @@ function draw(){
  ctx.fillText('10 m · 2.5D isométrico · ⛰ impracticable · 🛤 camino',16*dpr,20*dpr);
  if(drag&&drag.box){ctx.strokeStyle='#ffd76a';ctx.setLineDash([6,4]);ctx.strokeRect(drag.x0,drag.y0,drag.x1-drag.x0,drag.y1-drag.y0);ctx.setLineDash([])}
 }
+function memberSpeed(m){ // m/s: base por edad, agilidad, agua, clima y camino (+20%) / empedrado (+30%)
+ return (m.age<13?3.2:m.age>60?2.2:4.2)*(1+(m.attrs.agilidad||0)*.015)
+  *(waterDepth(m.x,m.y)>=.5?.45:isWater(m.x,m.y)?.55:1)*weatherSpeed()*pathSpeedAt(m.x,m.y)}
 function tick(dt){
  if(!S||S.over)return;dt*=S.speed;S.time+=dt;
  const seasonLen=900; // 15 min por estación, 1 h por año
@@ -913,7 +927,7 @@ function tick(dt){
   if(m.path&&m.path.length){const w=m.path[0];if(Math.hypot(w.x-m.x,w.y-m.y)<1.4)m.path.shift()}
   const dest=(m.path&&m.path[0])||{x:m.tx,y:m.ty};
   const dx=dest.x-m.x,dy=dest.y-m.y,d=Math.hypot(dx,dy);
-  const speed=(m.age<13?3.2:m.age>60?2.2:4.2)*(1+(m.attrs.agilidad||0)*.015)*(waterDepth(m.x,m.y)>=.5?.45:isWater(m.x,m.y)?.55:1)*weatherSpeed(); // nadando más lento // m/s, agilidad y vadeo incluidos
+  const speed=memberSpeed(m);
   if(d>1.0&&m.state==='go'){m.face=dx<0?-1:1;
    let nx=m.x+dx/d*speed*dt,ny=m.y+dy/d*speed*dt;
    const who=whoFor(m);
@@ -1054,7 +1068,7 @@ function harvest(m){
     S.nodes.forEach(n=>{if(Math.hypot(n.x-b.x,n.y-b.y)<10){n.built=true;n.respawn=0}});log('🏠 Cabaña construida: el terreno ocupado ya no rebrota.')}else log('🏠 Faltan 20 madera y 10 piedra en el almacén de la cueva (deposita tu bolsa primero).');m.order='descansar';break}
   case 'camino':{const bp=m.buildPoint||{x:m.x,y:m.y};
     const dx=bp.x-m.x,dy=bp.y-m.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
-    for(let i=0;i<10;i++){const px=m.x+ux*i*6,py=m.y+uy*i*6;if(waterDepth(px,py)<.5)S.pathsBuilt.push({x:px,y:py})} // camino no crea vado en agua profunda: para eso, puente
+    for(let i=0;i<10;i++){const px=m.x+ux*i*6,py=m.y+uy*i*6;if(waterDepth(px,py)<.5)S.pathsBuilt.push({x:px,y:py,kind:'sendero'})} // camino no crea vado en agua profunda: para eso, puente
     S.knowledge+=1;log('🛤 Camino abierto por '+m.name+': ya se puede cruzar por este paso.');
     m.order='descansar';m.buildPoint=null;break}
   default:gain('comida',2);
@@ -1105,7 +1119,7 @@ function renderHUD(){
    return `<button ${locked||!afford?'disabled':''} onclick="clanBuild('${b.id}')" title="${esc(b.desc)}">${locked?'🔒':b.icon} ${b.name}<small>${locked?b.era+' · requiere '+reqName:costText(b.cost)+' · '+b.desc}</small></button>`}).join('')}
   ${S.buildCat==='vivienda'?`<span class="clan-housing">🏠 plazas ${alive().length}/${S.housing} · edad: ${currentEra()}</span>`:''}</div>`}
  const pl=S.buildPlacement,plB=pl?BUILDINGS.find(v=>v.id===pl.id):null;
- const plHtml=pl&&plB?`<div class="clan-placement ${pl.valid?'ok':'bad'}"><span>${plB.icon} <b>${plB.name}</b> · ${pl.valid?'✅ solar válido':'⛔ '+esc(pl.reason)} · ${pl.confirm?'toca el mapa para mover el fantasma y confirma':'clic para construir · Mayús+clic para varios · clic derecho/Esc cancela'}</span>${pl.confirm?`<button ${pl.valid?'':'disabled'} onclick="clanConfirmBuild()">✅ Construir aquí</button>`:''}<button onclick="clanCancelBuild()">✖ Cancelar</button></div>`:'';
+ const plHtml=pl&&plB?`<div class="clan-placement ${pl.valid?'ok':'bad'}"><span>${plB.icon} <b>${plB.name}</b>${plB.cat==='caminos'?' · orientación <b>'+rotLabel(pl.rot||0)+'</b> · '+(plB.id==='sendero'?'+20% velocidad':'+30% velocidad'):''} · ${pl.valid?'✅ solar válido':'⛔ '+esc(pl.reason)} · ${pl.confirm?'toca el mapa para mover el fantasma y confirma':'clic para construir · Mayús+clic para varios · clic derecho/Esc cancela'}</span>${plB.cat==='caminos'?`<button onclick="clanRotateBuild()" title="Girar el tramo 45° (tecla R)">🔄 Girar (R)</button>`:''}${pl.confirm?`<button ${pl.valid?'':'disabled'} onclick="clanConfirmBuild()">✅ Construir aquí</button>`:''}<button onclick="clanCancelBuild()">✖ Cancelar</button></div>`:'';
  el.innerHTML=`${plHtml}<div class="clan-bottom-row"><button class="clan-cave-btn" onclick="clanCave()" title="Interior de la cueva y habitantes">🕳 Cueva ${insideMembers().length}/${CAVE_CAP}</button>${catBtns}</div>
  ${sub||`<div class="clan-log">🏗 Construcción por edades (${currentEra()}): elige Vivienda, Caminos, Talleres, Servicios o Militares · clic izq. selecciona, der. ordena · cámara: bordes, flechas/WASD o arrastrar · construye eligiendo solar sin niebla · ${S.log[0]||''}</div>`}`;
  const clock=$('#clan-clock');
@@ -1303,10 +1317,13 @@ window.clanFire=()=>{if(S.res.madera>=3){S.res.madera-=3;S.fire=100;log('🔥 Fu
 window.clanOrders=()=>{S.ordersOpen=!S.ordersOpen;renderHUD()};
 window.clanBuildCat=cat=>{if(S.buildPlacement)window.clanCancelBuild(true);S.buildCat=S.buildCat===cat?null:cat;renderHUD()};
 function buildRadius(b){return b.id==='centro_urbano'?12:['cuartel','mercado','granero'].includes(b.id)?9:7}
-function pathSegmentPoints(b,x,y){
- if(b.id==='puente'){const pts=[];for(let i=-8;i<=8;i++)pts.push({x:x+i*6,y});return pts} // cruza el río (eje E-O)
- const pts=[];for(let i=-3;i<=3;i++)pts.push({x:x+i*5,y});return pts} // tramo de 30 m
-function buildCheck(b,x,y){
+const ROT_LABELS=['E–O 0°','SE–NO 45°','S–N 90°','SO–NE 135°'];
+function rotLabel(rot){return ROT_LABELS[((Math.round((rot||0)/45)%4)+4)%4]}
+function pathSegmentPoints(b,x,y,rot){
+ const a=(rot||0)*Math.PI/180,ux=Math.cos(a),uy=Math.sin(a);
+ if(b.id==='puente'){const pts=[];for(let i=-8;i<=8;i++)pts.push({x:x+ux*i*6,y:y+uy*i*6,kind:b.id,rot:rot||0});return pts} // cruza el río, girable
+ const pts=[];for(let i=-3;i<=3;i++)pts.push({x:x+ux*i*5,y:y+uy*i*5,kind:b.id,rot:rot||0});return pts} // tramo de 30 m girable
+function buildCheck(b,x,y,rot){
  const fail=reason=>({valid:false,reason});
  if(b.req&&!S.tech.has(b.req))return fail('bloqueado: requiere '+((TECH.find(t=>t.id===b.req)||{}).name||b.req));
  if(!canAfford(b.cost))return fail('faltan recursos: '+costText(b.cost));
@@ -1314,7 +1331,7 @@ function buildCheck(b,x,y){
  if(Math.abs(x)>BOUND-r||Math.abs(y)>BOUND-r)return fail('fuera del territorio');
  const samples=[[x,y]];for(let i=0;i<8;i++)samples.push([x+Math.cos(i/8*6.283)*r,y+Math.sin(i/8*6.283)*r]);
  if(b.cat==='caminos'){
-  const pts=pathSegmentPoints(b,x,y);
+  const pts=pathSegmentPoints(b,x,y,rot||0);
   if(pts.some(pt=>!isExplored(pt.x,pt.y)))return fail('hay niebla de guerra: explora primero');
   if(b.id==='puente'){
    if(!isWater(x,y))return fail('el puente va sobre el río');
@@ -1337,16 +1354,16 @@ function buildCheck(b,x,y){
 function updatePlacement(x,y){
  const pl=S.buildPlacement;if(!pl)return;
  pl.x=Math.round(x/2)*2;pl.y=Math.round(y/2)*2; // solar a rejilla de 2 m
- const b=BUILDINGS.find(v=>v.id===pl.id),chk=buildCheck(b,pl.x,pl.y);
+ const b=BUILDINGS.find(v=>v.id===pl.id),chk=buildCheck(b,pl.x,pl.y,pl.rot||0);
  const changed=chk.valid!==pl.valid||chk.reason!==pl.reason;
  pl.valid=chk.valid;pl.reason=chk.reason;
  if(changed)renderHUD();
 }
-function placeBuilding(b,x,y){
+function placeBuilding(b,x,y,rot){
  Object.entries(b.cost||{}).forEach(([k,v])=>S.res[k]-=v);
  if(b.cat==='caminos'){
-  pathSegmentPoints(b,x,y).forEach(pt=>S.pathsBuilt.push(pt));
-  S.knowledge+=1;log(b.icon+' '+b.name+' construido donde elegiste: ya se puede cruzar por este paso.');
+  pathSegmentPoints(b,x,y,rot||0).forEach(pt=>S.pathsBuilt.push(pt));
+  S.knowledge+=1;log(b.icon+' '+b.name+' construido '+rotLabel(rot||0)+' donde elegiste: '+(b.id==='sendero'?'+20%':' +30%')+' velocidad al pisarlo.');
  }else{
   S.buildings.push({x,y,type:b.id,icon:b.icon,name:b.name});
   S.nodes.forEach(n=>{if(Math.hypot(n.x-x,n.y-y)<10){n.built=true;n.respawn=0}});
@@ -1359,19 +1376,25 @@ function placeBuilding(b,x,y){
   log(b.icon+' '+b.name+' construido ('+b.era+') en el solar elegido. '+b.desc+'.');
  }
 }
+window.clanRotateBuild=()=>{const pl=S&&S.buildPlacement;if(!pl)return;
+ const b=BUILDINGS.find(v=>v.id===pl.id);if(!b||b.cat!=='caminos')return;
+ pl.rot=((pl.rot||0)+45)%180; // 0 E-O, 45 SE-NO, 90 S-N, 135 SO-NE
+ updatePlacement(pl.x,pl.y);
+ log('🔄 '+b.name+' girado: orientación '+rotLabel(pl.rot)+(pl.valid?' · solar válido':' · ⛔ '+pl.reason)+'.');
+ renderHUD()};
 window.clanCancelBuild=silent=>{if(!S.buildPlacement)return;S.buildPlacement=null;
  if(!silent)log('🏗 Construcción cancelada.');renderHUD()};
 window.clanConfirmBuild=()=>{const pl=S.buildPlacement;if(!pl)return;
- const b=BUILDINGS.find(v=>v.id===pl.id),chk=buildCheck(b,pl.x,pl.y);
+ const b=BUILDINGS.find(v=>v.id===pl.id),chk=buildCheck(b,pl.x,pl.y,pl.rot||0);
  if(!chk.valid){pl.valid=false;pl.reason=chk.reason;log('⛔ No se puede construir ahí: '+chk.reason+'.');renderHUD();return}
- placeBuilding(b,pl.x,pl.y);S.buildPlacement=null;renderHUD()};
+ placeBuilding(b,pl.x,pl.y,pl.rot||0);S.buildPlacement=null;renderHUD()};
 window.clanBuild=id=>{const b=BUILDINGS.find(x=>x.id===id);if(!b)return;
  if(b.req&&!S.tech.has(b.req)){log('🔒 '+b.name+' se desbloquea en '+b.era+' con '+((TECH.find(t=>t.id===b.req)||{}).name||b.req)+'.');renderHUD();return}
  if(!canAfford(b.cost)){log('🏗 Faltan recursos para '+b.name+': '+costText(b.cost)+' (en el almacén de la cueva).');renderHUD();return}
  const coarse=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
- S.buildPlacement={id,x:S.cam.x,y:S.cam.y,valid:false,reason:'',confirm:coarse};
+ S.buildPlacement={id,x:S.cam.x,y:S.cam.y,rot:0,valid:false,reason:'',confirm:coarse};
  updatePlacement(S.cam.x,S.cam.y);
- log('🏗 Elige solar para '+b.icon+' '+b.name+': zona despejada y sin niebla de guerra. '+(coarse?'Toca el mapa y confirma.':'Clic para construir, Mayús+clic para varios, Esc cancela.'));
+ log('🏗 Elige solar para '+b.icon+' '+b.name+': zona despejada y sin niebla de guerra. '+(b.cat==='caminos'?'Gira el tramo con la tecla R o el botón 🔄 Girar. ':'')+(coarse?'Toca el mapa y confirma.':'Clic para construir, Mayús+clic para varios, Esc cancela.'));
  renderHUD()};
 window.clanGoCave=()=>{S.cam.x=0;S.cam.y=24;S.cam.scale=Math.max(S.cam.scale,3.4);log('🕳 Cámara en tu cueva, '+S.clanName+'. Toca la cueva para ver a sus habitantes.');renderHUD()};
 window.clanCave=()=>{$('#clan-cave').style.display='flex';renderCave();renderHUD()};
@@ -1426,6 +1449,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'||e.key==='Esc'){e.preventDefault();window.clanCloseMenus();return}
  if(typingTarget()||modalOpen())return;
  const k=e.key.toLowerCase();
+ if(k==='r'&&S&&S.buildPlacement){e.preventDefault();window.clanRotateBuild();return} // R gira el camino al construir
  if(['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'].includes(k)){keysDown.add(k);e.preventDefault()}
  if(k===' '){spaceDown=true;const cv=$('#clan-canvas');if(cv)cv.style.cursor='grab'}
 });
@@ -1476,7 +1500,7 @@ function bindCanvas(){
     updatePlacement(p.x,p.y);
     const pl=S.buildPlacement;
     if(pl.confirm){renderHUD()} // móvil: el toque mueve el fantasma, confirma el botón
-    else if(pl.valid){const b=BUILDINGS.find(v=>v.id===pl.id);placeBuilding(b,pl.x,pl.y);
+    else if(pl.valid){const b=BUILDINGS.find(v=>v.id===pl.id);placeBuilding(b,pl.x,pl.y,pl.rot||0);
      if(e.shiftKey&&canAfford(b.cost)){updatePlacement(p.x,p.y)}else S.buildPlacement=null;
      renderHUD()}
     else{log('⛔ No se puede construir ahí: '+pl.reason+'.');renderHUD()}
@@ -1634,6 +1658,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={harvest,bagLoad,reveal,nearestNode,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={harvest,bagLoad,reveal,nearestNode,pathSpeedAt,memberSpeed,rotLabel,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
 const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('place'))setTimeout(()=>{S.res.madera+=300;S.res.piedra+=300;clanBuild(q.get('place'));const at=(q.get('placeAt')||'').split(',').map(Number);if(at.length===2&&at.every(Number.isFinite)){S.cam.x=at[0];S.cam.y=at[1];updatePlacement(at[0],at[1]);renderHUD()}},550);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
