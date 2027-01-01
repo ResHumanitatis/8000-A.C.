@@ -26,7 +26,12 @@ const TECH=[
  {id:'rueda',era:'Edad de los Metales',name:'Rueda y carros',cost:55,req:'aldea',desc:'Transporte pesado'}];
 let S=null,raf=0,last=0,drag=null;
 function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null}}
+function member(name,role,sex,age,x,y){const job=role==='bebé'?'sin rol':role.startsWith('ancian')?'cuidador/a':role==='hombre adulto'?'cazador/a':role==='mujer'?'recolector/a':'sin rol';return{id:Math.random().toString(36).slice(2),name,role,job,sex,age,x,y,tx:x,ty:y,hp:100,maxhp:role==='bebé'?40:100,order:'descansar',target:null,work:0,state:'idle',sick:0,path:[],face:1,buildPoint:null,bag:{},satiety:100,thirst:100,returning:null,resumeOrder:null,needWarn:0,deadLogged:false}}
+const BAG_CAP=100; // unidades por bolsa
+function bagLoad(m){return Object.values(m.bag||{}).reduce((a,b)=>a+b,0)}
+function bagText(m){const e=Object.entries(m.bag||{}).filter(([,v])=>v>0);return e.length?e.map(([k,v])=>k+' '+Math.round(v)).join(', '):'vacía'}
+function addToBag(m,res,amt){const room=Math.max(0,BAG_CAP-bagLoad(m));const put=Math.min(room,amt);
+ if(put>0)m.bag[res]=(m.bag[res]||0)+put;return put}
 function newState(biome){
  const R=rng(biome.length*7919+8000),info=BIOME_INFO[biome]||BIOME_INFO.bosque;
  const members=[
@@ -145,7 +150,7 @@ function setDestination(m,x,y){
 function giveOrder(ids,order,point){
  ids.forEach(id=>{const m=S.members.find(v=>v.id===id);if(!m||m.hp<=0)return;
   if(m.role==='bebé'&&order!=='descansar'){log('👶 El bebé no puede salir: necesita cuidados en la cueva.');return}
-  m.order=order;m.work=0;m.buildPoint=null;
+  m.order=order;m.work=0;m.buildPoint=null;m.returning=null;m.resumeOrder=null;
   const t=point?nearestForOrder(order,point.x,point.y):orderTarget(order,m);
   m.target=t;
   const idx=ids.indexOf(id),ang=idx*2.4,off=ids.length>1?3.2:0;
@@ -161,6 +166,43 @@ function nearestForOrder(order,x,y){
  const kind={madera:'arbol',piedra:'roca',cobre:'roca',alimentos:'arbusto',arcilla:'arbusto',cultivar:'arbusto',cazar:'animal',trampas:'animal',domesticar:'animal'}[order];
  if(!kind)return{x,y,kind:'punto',hp:999};
  return nearestNode(kind,x,y)||{x,y,kind:'punto',hp:999};
+}
+function consumeFromBag(m){
+ // Bolsa compartida (100 entre agua, comida y material): puede comer/beber de lo que lleva,
+ // y eso reduce su carga y lo que depositará en la cueva.
+ let ate=0,drank=0;
+ if(m.satiety<55&&(m.bag.comida||0)>=1){const want=Math.min(Math.ceil((100-m.satiety)/20),Math.floor(m.bag.comida));
+  ate=want;m.bag.comida-=want;if(m.bag.comida<=0)delete m.bag.comida;m.satiety=Math.min(100,m.satiety+want*20)}
+ if(m.thirst<55&&(m.bag.agua||0)>=1){const want=Math.min(Math.ceil((100-m.thirst)/20),Math.floor(m.bag.agua));
+  drank=want;m.bag.agua-=want;if(m.bag.agua<=0)delete m.bag.agua;m.thirst=Math.min(100,m.thirst+want*20)}
+ if(ate||drank)log('🎒 '+m.name+' consume de su bolsa: '+(ate?ate+' comida ':'')+(drank?drank+' agua':'')+'. Carga ahora '+Math.round(bagLoad(m))+'/'+BAG_CAP+' (depositará menos).');
+ return ate+drank>0;
+}
+function goCave(m,why){
+ if(m.returning||m.hp<=0)return;
+ m.resumeOrder=(m.order&&m.order!=='descansar')?m.order:null;
+ m.returning=why;m.work=0;
+ const i=S.members.indexOf(m),ang=i/11*6.283;
+ setDestination(m,Math.cos(ang)*7,15+Math.sin(ang)*4);
+ log('🎒 '+m.name+' vuelve a la cueva '+(why==='bolsa'?'con la bolsa llena ('+Math.round(bagLoad(m))+'/'+BAG_CAP+') a depositar':why==='sed'?'a beber':why==='hambre'?'a comer':'a comer, beber y depositar')+'.');
+}
+function caveStop(m){
+ consumeFromBag(m); // primero come/bebe de su bolsa: reduce carga y depósito
+ // Depositar bolsa en el almacén de la cueva
+ const load=bagLoad(m);let dep='';
+ if(load>0){dep=bagText(m);for(const[k,v]of Object.entries(m.bag))S.res[k]=(S.res[k]||0)+v;m.bag={}}
+ // Comer y beber del almacén: 1 unidad restaura 20 puntos
+ let ate=0,drank=0;
+ if(m.satiety<92){const want=Math.ceil((100-m.satiety)/20);ate=Math.min(want,Math.floor(S.res.comida));S.res.comida-=ate;m.satiety=Math.min(100,m.satiety+ate*20)}
+ if(m.thirst<92){const want=Math.ceil((100-m.thirst)/20);drank=Math.min(want,Math.floor(S.res.agua));S.res.agua-=drank;m.thirst=Math.min(100,m.thirst+drank*20)}
+ if(dep)log('📦 '+m.name+' deposita en la cueva: '+dep+'. Almacén 🍖'+Math.floor(S.res.comida)+' 💧'+Math.floor(S.res.agua)+' 🪵'+Math.floor(S.res.madera)+' 🪨'+Math.floor(S.res.piedra)+'.');
+ if(ate||drank)log('🍖 '+m.name+' consume en la cueva: '+(ate?ate+' comida ':'')+(drank?drank+' agua':'')+'.');
+ if(m.satiety<35&&S.res.comida<1)log('⚠ '+m.name+' sigue con hambre: no hay comida en la cueva. ¡A cazar/recolectar o morirá!');
+ if(m.thirst<35&&S.res.agua<1)log('⚠ '+m.name+' sigue con sed: no hay agua en la cueva. ¡A por agua o morirá!');
+ const resume=m.resumeOrder;m.returning=null;m.resumeOrder=null;
+ if(resume&&m.hp>0&&(m.satiety>=25||resume==='alimentos'||resume==='cazar'||resume==='pescar')&&(m.thirst>=25||resume==='agua'))giveOrder([m.id],resume);
+ else{m.order='descansar';m.state='idle';m.path=[]}
+ renderHUD();
 }
 function risk(m,dt){
  const danger=(m.age<13?3:m.age>60?1.6:1)*(S.season===3?1.8:1);
@@ -302,12 +344,29 @@ function tick(dt){
  // fuego consume madera
  S.fireTimer+=dt;
  if(S.fireTimer>=30){S.fireTimer=0;if(S.res.madera>=1&&S.fire>0){S.res.madera--;S.fire=Math.min(100,S.fire+18)}else{S.fire=Math.max(0,S.fire-25);if(S.fire===0)log('🔥 El fuego se ha apagado. Trae madera y reaviva.')}}
- // consumo clan
+ // consumo individual: cada miembro come y bebe en la cueva; sin comida/agua, muere
+ for(const m of alive()){
+  const workMul=m.state==='work'?1.35:m.state==='go'?1.15:.8;
+  m.satiety=Math.max(0,m.satiety-dt*.5*workMul);   // ~3 min sin comer
+  m.thirst=Math.max(0,m.thirst-dt*.75*workMul);    // ~2 min sin beber
+  if((m.satiety<40||m.thirst<40)&&(m.bag.comida||m.bag.agua))consumeFromBag(m);
+  const atCave=Math.hypot(m.x,m.y-15)<11;
+  m.caveCd=Math.max(0,(m.caveCd||0)-dt);
+  if(atCave&&!m.returning&&m.caveCd<=0&&(bagLoad(m)>=BAG_CAP||(m.state!=='go'&&(m.satiety<55||m.thirst<55)))){m.caveCd=6;caveStop(m)}
+  else if(!atCave&&!m.returning&&m.role!=='bebé'){
+   if(bagLoad(m)>=BAG_CAP)goCave(m,'bolsa');
+   else if(m.thirst<32)goCave(m,'sed');
+   else if(m.satiety<32)goCave(m,'hambre');
+  }
+  if(m.satiety<=0){m.hp-=dt*.9;m.needWarn-=dt;
+   if(m.needWarn<=0){m.needWarn=20;log('🍖 '+m.name+' se muere de hambre: necesita comer en la cueva.')}}
+  if(m.thirst<=0){m.hp-=dt*1.3;m.needWarn-=dt;
+   if(m.needWarn<=0){m.needWarn=20;log('💧 '+m.name+' se muere de sed: necesita beber en la cueva.')}}
+  if(m.hp<=0&&!m.deadLogged){m.deadLogged=true;
+   log('☠ '+m.name+' ha muerto '+(m.thirst<=0?'de sed':m.satiety<=0?'de hambre':'')+'. Su bolsa se pierde con él/ella.')}
+ }
  S.consumeTimer+=dt;
- if(S.consumeTimer>=45){S.consumeTimer=0;const n=alive().length;
-  S.res.comida-=n*.55;S.res.agua-=n*.7;
-  if(S.res.comida<0){alive().forEach(m=>m.hp-=4);S.res.comida=0;log('🍖 Hambre: el clan pierde salud.')}
-  if(S.res.agua<0){alive().forEach(m=>m.hp-=5);S.res.agua=0;log('💧 Sed: el clan pierde salud.')}
+ if(S.consumeTimer>=45){S.consumeTimer=0;
   if(S.season===3&&S.fire<=0){alive().forEach(m=>m.hp-=6);log('🥶 Frío invernal sin fuego: daño a todo el clan.')}
  }
  // respawn naturaleza
@@ -324,11 +383,13 @@ function tick(dt){
    if(isBlocked(nx,ny)){if(!isBlocked(nx,m.y))ny=m.y;else if(!isBlocked(m.x,ny))nx=m.x;else{nx=m.x;ny=m.y;
      const rp=findPath(m.x,m.y,m.tx,m.ty);if(rp)m.path=rp}}
    m.x=nx;m.y=ny;risk(m,dt)}
-  else if(m.order!=='descansar'){
+  else if(m.returning&&Math.hypot(m.x,m.y-15)<12){caveStop(m)}
+  else if(m.order!=='descansar'&&!m.returning){
    m.state='work';m.work+=dt*weatherWork();risk(m,dt*.6);
    const need=m.order==='camino'?12:m.order==='madera'?7:m.order==='cazar'?10:6;
    if(m.work>=need){m.work=0;harvest(m)}
-  }else{m.state='idle';if(S.fire>0)m.hp=Math.min(m.maxhp,m.hp+dt*.25)}
+  }else if(m.returning){if(Math.hypot(m.x,m.y-15)<12)caveStop(m);else setDestination(m,0,15)}
+  else{m.state='idle';if(S.fire>0&&m.satiety>20&&m.thirst>20)m.hp=Math.min(m.maxhp,m.hp+dt*.25)}
  }
  // animales vagan
  for(const n of S.nodes)if(n.kind==='animal'&&n.hp>0){const nx=n.x+Math.sin(S.time*.13+n.y)*dt*.7,ny=n.y+Math.cos(S.time*.11+n.x)*dt*.7;if(!isBlocked(nx,ny)){n.x=nx;n.y=ny}}
@@ -361,19 +422,21 @@ function tick(dt){
 }
 function harvest(m){
  const mult=(S.tech.has('talla')?1.5:1);
- const gain=(res,amt)=>{S.res[res]=(S.res[res]||0)+amt;S.knowledge+=.35};
+ const gain=(res,amt)=>{const put=addToBag(m,res,amt);S.knowledge+=.35;
+  if(put<amt)log('🎒 Bolsa de '+m.name+' llena ('+BAG_CAP+'/'+BAG_CAP+'): vuelve a depositar a la cueva.');
+  if(bagLoad(m)>=BAG_CAP&&!m.returning)goCave(m,'bolsa');};
  switch(m.order){
   case 'madera':{const t=m.target;if(t&&t.kind==='arbol'){t.hp-=18*mult;gain('madera',Math.max(1,Math.round(t.yield/6*mult)));
-    if(t.hp<=0){t.respawn=t.built?0:240;log('🌲 Árbol de '+t.h.toFixed(0)+' m talado: +'+t.yield+' madera total. Rebrota en 4 min si no construyes encima.');gain('madera',t.yield);m.target=nearestNode('arbol',m.x,m.y);if(m.target)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'piedra':case 'cobre':{const t=m.target;if(t)t.hp-=15;gain('piedra',3*mult);if(t&&t.hp<=0){t.respawn=300;m.target=nearestNode('roca',m.x,m.y);if(m.target)setDestination(m,m.target.x,m.target.y)}break}
+    if(t.hp<=0){t.respawn=t.built?0:240;log('🌲 Árbol de '+t.h.toFixed(0)+' m talado: +'+t.yield+' madera a la bolsa. Rebrota en 4 min si no construyes encima.');gain('madera',t.yield);m.target=nearestNode('arbol',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+  case 'piedra':case 'cobre':{const t=m.target;if(t)t.hp-=15;gain('piedra',3*mult);if(t&&t.hp<=0){t.respawn=300;m.target=nearestNode('roca',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
   case 'agua':gain('agua',8);break;
   case 'pescar':gain('comida',S.tech.has('anzuelo')?9:4);break;
-  case 'alimentos':case 'cultivar':{const t=m.target;if(t)t.hp-=10;gain('comida',m.order==='cultivar'?10:6);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target)setDestination(m,m.target.x,m.target.y)}break}
+  case 'alimentos':case 'cultivar':{const t=m.target;if(t)t.hp-=10;gain('comida',m.order==='cultivar'?10:6);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
   case 'cazar':case 'trampas':case 'domesticar':{const t=m.target;if(t){t.hp-=(S.tech.has('arco')?34:18);
     if(Math.random()<.12&&m.order==='cazar'){m.hp-=12;log('🦌 '+m.name+' resulta herido cazando.')}
-    if(t.hp<=0){gain('comida',t.yield);t.respawn=300;log('🏹 Presa cobrada: +'+t.yield+' comida.');m.target=nearestNode('animal',m.x,m.y);if(m.target)setDestination(m,m.target.x,m.target.y)}}break}
+    if(t.hp<=0){gain('comida',t.yield);t.respawn=300;log('🏹 Presa cobrada: +'+t.yield+' comida a la bolsa de '+m.name+'.');m.target=nearestNode('animal',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
   case 'construir':{if(S.res.madera>=20&&S.res.piedra>=10){S.res.madera-=20;S.res.piedra-=10;const b={x:m.x+8,y:m.y};S.buildings.push(b);
-    S.nodes.forEach(n=>{if(Math.hypot(n.x-b.x,n.y-b.y)<10){n.built=true;n.respawn=0}});log('🏠 Cabaña construida: el terreno ocupado ya no rebrota.')}else log('🏠 Faltan 20 madera y 10 piedra.');m.order='descansar';break}
+    S.nodes.forEach(n=>{if(Math.hypot(n.x-b.x,n.y-b.y)<10){n.built=true;n.respawn=0}});log('🏠 Cabaña construida: el terreno ocupado ya no rebrota.')}else log('🏠 Faltan 20 madera y 10 piedra en el almacén de la cueva (deposita tu bolsa primero).');m.order='descansar';break}
   case 'camino':{const bp=m.buildPoint||{x:m.x,y:m.y};
     const dx=bp.x-m.x,dy=bp.y-m.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d;
     for(let i=0;i<10;i++)S.pathsBuilt.push({x:m.x+ux*i*6,y:m.y+uy*i*6});
@@ -386,7 +449,7 @@ function harvest(m){
 let autoT=0;
 function autoOrders(){autoT+=1;if(autoT<50)return;autoT=0;
  const needs=[];if(S.res.comida<45)needs.push('alimentos','cazar','pescar');if(S.res.agua<40)needs.push('agua');if(S.res.madera<35)needs.push('madera');needs.push('piedra','alimentos');
- alive().filter(m=>m.state==='idle'&&m.role!=='bebé').forEach((m,i)=>{
+ alive().filter(m=>m.state==='idle'&&!m.returning&&m.role!=='bebé'&&m.satiety>=30&&m.thirst>=30).forEach((m,i)=>{
   const safe=m.age<13||m.age>60;const pref=ROLE_ORDER[m.job];giveOrder([m.id],safe?(i%2?'alimentos':'agua'):(pref&&pref!=='descansar'?pref:needs[i%needs.length]));});
 }
 function drawSprite(ctx,name,x,y,w,h,flip,alpha){
@@ -474,7 +537,7 @@ function draw(){
    ctx.fillStyle=m.hp>50?'#7ee787':m.hp>25?'#ffd76a':'#ff7b72';
    ctx.fillRect(x-15*devicePixelRatio,y-mh-8*devicePixelRatio,30*devicePixelRatio*Math.max(0,m.hp/m.maxhp),4.5*devicePixelRatio);
    if(sel){ctx.fillStyle='#fff';ctx.font=`bold ${11*devicePixelRatio}px sans-serif`;ctx.textAlign='center';
-    ctx.fillText(m.name+' · '+m.job,x,y-mh-12*devicePixelRatio)}
+    ctx.fillText(m.name+' · '+m.job+' · 🎒'+Math.round(bagLoad(m))+'/'+BAG_CAP,x,y-mh-12*devicePixelRatio)}
   }else{ // nodos de naturaleza
    const n=o;
    if(n.hp<=0){ctx.fillStyle='rgba(60,40,20,.85)';ctx.beginPath();ctx.ellipse(x,y,1.4*sc,.6*sc,0,0,7);ctx.fill();continue}
@@ -509,8 +572,8 @@ function renderHUD(){
  if(!S)return;
  const el=$('#clan-hud-main');if(!el)return;
  const sel=[...S.selected].map(id=>S.members.find(m=>m.id===id)).filter(Boolean);
- el.innerHTML=`<div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span class="clan-res-wide">👥 ${alive().length}/11 · 🕳❤${Math.max(0,Math.round(S.cave.hp))} 🛡${S.cave.resistance}%</span></div>
- <div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ${m.role} · ❤${Math.round(m.hp)} · ${m.order}</button>`).join(''):'Selecciona un miembro'}</div>
+ el.innerHTML=`<div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span class="clan-res-wide">👥 ${alive().length}/11 · 🎒 en bolsas ${Math.round(alive().reduce((a,m)=>a+bagLoad(m),0))} · 🕳❤${Math.max(0,Math.round(S.cave.hp))} 🛡${S.cave.resistance}%</span></div>
+ <div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ${m.role} · ❤${Math.round(m.hp)} · 🎒${Math.round(bagLoad(m))}/${BAG_CAP}${bagLoad(m)?' ('+bagText(m)+')':''} · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.returning?'↩ cueva':m.order}</button>`).join(''):'Selecciona un miembro'}</div>
  <div class="clan-orders">${ordersAvailable().map(([id,label])=>`<button onclick="clanOrder('${id}')">${label}</button>`).join('')}
  <button onclick="clanGoCave()">🕳 Ir a la cueva</button><button onclick="clanCave()">👥 Habitantes</button><button onclick="clanTech()">🌳 Conocimiento</button>
  <button onclick="clanAuto()">${S.auto?'⏸ Automático ON':'▶ Automático'}</button>
@@ -605,14 +668,14 @@ function renderCave(){const el=$('#clan-cave-body');if(!el||!S)return;
  <div class="clan-orders"><button onclick="clanRepair()">🛠 Reparar (15🪵 10🪨)</button>
  <button onclick="clanReinforce()">🛡 Reforzar (25🪨)</button>
  <button onclick="clanGoCave();clanClose('clan-cave')">🕳 Ir a la cueva</button></div>
- <p>4 mujeres · 2 ancianos · 2 hombres adultos · 3 niños (bebé, niño y niña). Cambia nombres y da un rol a cada habitante: el rol manda en modo automático y los defensores protegen la cueva. Regla visible: sin hombre adulto vivo, o solo niños, o un solo miembro, la partida termina.</p>
+ <p>🎒 Cada miembro lleva una bolsa compartida de <b>100 unidades</b> entre agua, comida y material: al llenarse vuelve a la cueva a depositar, y puede comer/beber de lo que lleva, reduciendo su carga y su depósito. Comen y beben en la cueva del almacén; sin comida o agua pierden salud y mueren de hambre/sed.</p><p>4 mujeres · 2 ancianos · 2 hombres adultos · 3 niños (bebé, niño y niña). Cambia nombres y da un rol a cada habitante: el rol manda en modo automático y los defensores protegen la cueva. Regla visible: sin hombre adulto vivo, o solo niños, o un solo miembro, la partida termina.</p>
  <div id="clan-members">${S.members.map(m=>`<div class="clan-member ${S.selected.has(m.id)?'sel':''}">
   <button onclick="clanSelect('${m.id}');renderCave()">${m.hp<=0?'☠':m.sex==='F'?'♀':'♂'} Seleccionar</button>
   <input value="${esc(m.name)}" maxlength="24" aria-label="Nombre" onchange="clanRename('${m.id}',this.value)">
-  <span>${m.role}, ${m.age} años · ❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp} · ${m.order}</span>
+  <span>${m.role}, ${m.age} años · ❤ ${Math.max(0,Math.round(m.hp))}/${m.maxhp} · 🎒 ${Math.round(bagLoad(m))}/${BAG_CAP} (${bagText(m)}) · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.returning?'volviendo a la cueva':m.order}</span>
   <select aria-label="Rol en el clan" onchange="clanRole('${m.id}',this.value)">
    ${CLAN_ROLES.map(r=>`<option ${r===m.job?'selected':''}>${r}</option>`).join('')}</select></div>`).join('')}</div>`;}
-window.renderCave=renderCave;
+window.renderCave=renderCave;window.__clanState=()=>S;window.__bagLoad=bagLoad;window.__caveStop=caveStop;window.__goCave=goCave;window.__consumeFromBag=consumeFromBag;
 window.clanTech=()=>{const t=$('#clan-tech');t.style.display='flex';
  $('#clan-tech-list').innerHTML=TECH.map(x=>{const has=S.tech.has(x.id),can=!has&&S.knowledge>=x.cost&&(!x.req||S.tech.has(x.req));
   return`<button ${can?'':'disabled'} onclick="clanUnlock('${x.id}')">${has?'✅':can?'🔓':'🔒'} <b>${x.name}</b> · ${x.era} · 🧠${x.cost}<br><small>${x.desc}${x.req?' · requiere '+x.req:''}</small></button>`}).join('')};
