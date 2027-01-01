@@ -5,7 +5,7 @@
 'use strict';
 const $=s=>document.querySelector(s);
 const BIOME_INFO={fluvial:{name:'Tierras Fluviales · Éufrates 36,6°N 38,8°E',short:'Éufrates',lon:38.8,lat:36.6,ground:'#5d6b35',tree:.7},bosque:{name:'Bosque Templado · Cantabria 43,45°N 3,9°O',short:'Cantabria',lon:-3.9,lat:43.45,ground:'#3f5a2e',tree:1.4},arida:{name:'Estepa Árida · Atlas 34°N 6,5°O',short:'Atlas',lon:-6.5,lat:34,ground:'#8a6f3c',tree:.35},tundra:{name:'Tundra Boreal · Beringia 65,6°N 166°O',short:'Beringia',lon:-166,lat:65.6,ground:'#6b7256',tree:.55}};
-const ORDERS=[['piedra','⛏ Piedra'],['madera','🪓 Madera'],['agua','💧 Agua'],['alimentos','🧺 Alimentos'],['cazar','🏹 Cazar'],['pescar','🎣 Pescar'],['camino','🛤 Camino'],['descansar','🔥 Descansar']];
+const ORDERS=[['explorar','🧭 Explorar'],['piedra','⛏ Piedra'],['madera','🪓 Madera'],['agua','💧 Agua'],['alimentos','🧺 Alimentos'],['cazar','🏹 Cazar'],['pescar','🎣 Pescar'],['mineral','💎 Minerales'],['orilla','🐚 Orilla/agua'],['camino','🛤 Camino'],['descansar','🔥 Descansar']];
 const CLAN_ROLES=['sin rol','recolector/a','leñador/a','cantero/a','cazador/a','pescador/a','aguador/a','cuidador/a','explorador/a','defensor/a','artesano/a'];
 const ROLE_ORDER={'recolector/a':'alimentos','leñador/a':'madera','cantero/a':'piedra','cazador/a':'cazar','pescador/a':'pescar','aguador/a':'agua','cuidador/a':'descansar','explorador/a':'alimentos','defensor/a':'descansar','artesano/a':'piedra'};
 const SPRITES={};
@@ -14,6 +14,7 @@ function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const TECH=[
  {id:'fuego',era:'Piedra Nueva',name:'Fuego domesticado',cost:0,desc:'Hoguera permanente'},
  {id:'talla',era:'Piedra Nueva',name:'Talla lítica',cost:3,desc:'+50% piedra/madera'},
+ {id:'hacha',era:'Piedra Nueva',name:'Hacha de piedra',cost:5,req:'talla',desc:'Necesaria para talar árboles (arbustos a mano)'},
  {id:'anzuelo',era:'Piedra Nueva',name:'Anzuelo y red',cost:4,desc:'Pesca eficaz'},
  {id:'trampas',era:'Mesolítico',name:'Trampas',cost:8,req:'talla',desc:'Caza más segura',order:['trampas','🪤 Trampas']},
  {id:'arco',era:'Mesolítico',name:'Arco',cost:10,req:'talla',desc:'Caza +100%'},
@@ -36,9 +37,9 @@ function newState(biome){
  const R=rng(biome.length*7919+8000),info=BIOME_INFO[biome]||BIOME_INFO.bosque;
  const members=[
   member('Aia','mujer','F',26,-9,16),member('Mara','mujer','F',31,-5,19),member('Nia','mujer','F',22,5,19),member('Sela','mujer','F',19,9,16),
-  member('Orun','anciano','M',68,-11,12),member('Ima','anciana','F',64,11,12),
+  member('Orun','anciano','M',68,-11,12),member('Ima','anciana','F',64,5,17),
   member('Karg','hombre adulto','M',30,-3,22),member('Dun','hombre adulto','M',27,3,22),
-  member('Bebé','bebé','F',1,0,16),member('Tilo','niño','M',9,-2,14),member('Luma','niña','F',8,2,14)];
+  member('Bebé','bebé','F',1,8,19),member('Tilo','niño','M',9,-2,14),member('Luma','niña','F',8,2,14)];
  try{const saved=JSON.parse(localStorage.getItem('clan8000-members')||'[]');members.forEach((m,i)=>{if(saved[i]){if(saved[i].name)m.name=saved[i].name;if(saved[i].job)m.job=saved[i].job}})}catch(e){}
  const nodes=[];
  // Bosques densos: manchas de masa arbórea, no árboles sueltos del tamaño del muñeco
@@ -46,11 +47,11 @@ function newState(biome){
  for(let c=0;c<clusters;c++){const cx=(R()-.5)*520,cy=(R()-.5)*520;if(Math.hypot(cx,cy)<42)continue;
   const n=Math.round((14+R()*26)*info.tree);
   for(let i=0;i<n;i++){const x=cx+(R()-.5)*90,y=cy+(R()-.5)*90;if(Math.hypot(x,y)<30)continue;
-   const h=8+R()*14;nodes.push({kind:'arbol',x,y,h,copa:5+R()*9,hp:Math.round(h*6),maxhp:Math.round(h*6),yield:Math.round(h*1.4),respawn:0,built:false});}}
+   const h=8+R()*14;const wood=h<12?100:h<17?150:200;nodes.push({kind:'arbol',x,y,h,copa:5+R()*9,hp:wood,maxhp:wood,yield:wood,wood,respawn:0,built:false});}}
  for(let i=0;i<70;i++){const x=(R()-.5)*560,y=(R()-.5)*560;if(Math.hypot(x,y)<24)continue;
-  nodes.push({kind:'roca',x,y,h:1+R()*2.5,copa:2+R()*3,hp:60,maxhp:60,yield:8,respawn:0});}
+  const copa=2+R()*3,stone=Math.round(copa*22);nodes.push({kind:'roca',x,y,h:1+R()*2.5,copa,hp:stone,maxhp:stone,yield:stone,respawn:0});}
  for(let i=0;i<90;i++){const x=(R()-.5)*560,y=(R()-.5)*560;if(Math.hypot(x,y)<20)continue;
-  nodes.push({kind:'arbusto',x,y,h:1,copa:2+R()*2,hp:25,maxhp:25,yield:6,respawn:0});}
+  nodes.push({kind:'arbusto',x,y,h:1,copa:2+R()*2,hp:50,maxhp:50,yield:50,wood:50,respawn:0});}
  // Cordilleras impracticables con puertos: no se atraviesan, se rodean o se abre camino
  const mountains=[];
  const range=(x0,y0,x1,y1,n,gapAt)=>{for(let i=0;i<n;i++){if(i===gapAt)continue;const t=n===1?0:i/(n-1);
@@ -62,13 +63,37 @@ function newState(biome){
  for(let i=nodes.length-1;i>=0;i--)if(mountains.some(mt=>Math.hypot(nodes[i].x-mt.x,nodes[i].y-mt.y)<mt.r*.9))nodes.splice(i,1);
  // río/lago fijo al este, fauna hostil
  for(let i=0;i<16;i++)nodes.push({kind:'animal',x:90+R()*220,y:(R()-.5)*420,h:1.6,copa:3,hp:50,maxhp:50,yield:14,respawn:0,vx:0,vy:0});
- return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35},raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0};
+ // Sin árboles/nodos terrestres en el agua; rastros minerales, canteras, arcilla/arena y recursos del agua
+ const inWater=(x,y)=>{const rx=(x-165)/42,ry=y/340;return rx*rx+ry*ry<1};
+ for(let i=nodes.length-1;i>=0;i--)if(inWater(nodes[i].x,nodes[i].y))nodes.splice(i,1);
+ const MINERALS=['oro','plata','hierro','carbon','bronce'];
+ for(let i=0;i<42;i++){const x=(R()-.5)*560,y=(R()-.5)*560;if(Math.hypot(x,y)<28||inWater(x,y))continue;
+  const mineral=MINERALS[i%MINERALS.length],amt=30+Math.round(R()*90);
+  nodes.push({kind:'mineral',mineral,x,y,h:1,copa:2.4,hp:amt,maxhp:amt,yield:amt,respawn:0});}
+ for(const mt of mountains){ // cantera en la falda: casi infinita, mineral según macizo
+  const a=R()*6.283,x=mt.x+Math.cos(a)*mt.r*.95,y=mt.y+Math.sin(a)*mt.r*.95;
+  if(inWater(x,y))continue;const mineral=MINERALS[Math.floor(R()*MINERALS.length)];
+  nodes.push({kind:'cantera',mineral,x,y,h:4,copa:7,hp:99999,maxhp:99999,yield:99999,respawn:0});}
+ for(let i=0;i<34;i++){const side=R()<.5?-1:1,y=(R()-.5)*560,x=165+side*(40+R()*14);
+  nodes.push({kind:i%2?'arcilla':'arena',x,y,h:.7,copa:3,hp:160,maxhp:160,yield:160,respawn:0});}
+ const WATERRES=['perlas','conchas','juncos','peces'];
+ for(let i=0;i<38;i++){const y=(R()-.5)*600,x=165+(R()-.5)*52;
+  nodes.push({kind:'agua_recurso',subtype:WATERRES[i%4],x,y,h:.5,copa:3,hp:90,maxhp:90,yield:90,respawn:0});}
+ return{biome,info,members,nodes,mountains,hostiles:[],pathsBuilt:[],clanName:(localStorage.getItem('clan8000-name')||'Clan de la Cueva'),cave:{hp:1200,maxhp:1200,resistance:35},raidTimer:210,weather:{kind:'normal',until:0,next:170,timer:0,x:0,y:0},selected:new Set([members[6].id]),res:{comida:60,agua:50,madera:40,piedra:10,oro:0,plata:0,hierro:0,carbon:0,bronce:0,arcilla:0,arena:0,perlas:0,conchas:0,juncos:0},fire:100,knowledge:2,tech:new Set(['fuego']),time:0,season:0,year:1,auto:false,speed:1,over:false,log:['El Gran Ancestro observa. Ordena al clan.'],cam:{x:0,y:24,scale:3.4},buildings:[],fireTimer:0,consumeTimer:0,explored:new Set(),mapZoom:'local',revealTimer:0};
 }
 function seasonName(){return['Primavera','Verano','Otoño','Invierno'][((S.season%4)+4)%4]}
 const FOG_CELL=8; // m por celda explorada
 function reveal(x,y,r){const c=FOG_CELL;for(let gx=Math.floor((x-r)/c);gx<=Math.floor((x+r)/c);gx++)for(let gy=Math.floor((y-r)/c);gy<=Math.floor((y+r)/c);gy++){const cx=gx*c+c/2,cy=gy*c+c/2;if(Math.hypot(cx-x,cy-y)<=r)S.explored.add(gx+','+gy)}}
 function revealClan(){if(!S)return;reveal(0,0,62);for(const m of S.members)if(m.hp>0)reveal(m.x,m.y,m.age<13?30:42)}
 function isExplored(x,y){return S.explored.has(Math.floor(x/FOG_CELL)+','+Math.floor(y/FOG_CELL))}
+function isWater(x,y){const rx=(x-165)/42,ry=y/340;return rx*rx+ry*ry<1}
+function terrainAlt(x,y){let alt={fluvial:38,bosque:120,arida:420,tundra:60}[S.biome]||80;
+ for(const mt of S.mountains){const d=Math.hypot(x-mt.x,y-mt.y);if(d<mt.r*1.6)alt=Math.max(alt,alt+mt.h*9*(1-d/(mt.r*1.6)))}
+ if(isWater(x,y))alt-=4;return Math.round(alt)}
+function waterDepth(x,y){if(!isWater(x,y))return 0;const rx=(x-165)/42;return (2.5*(1-rx*rx)).toFixed(1)}
+function windInfo(){const base={normal:8,sequia:12,lluvia:22,inundacion:26,nieve:18,frio:24,viento:42,huracan:105,tornado:80,tsunami:35}[S.weather.kind]||8;
+ const dirs=['N','NE','E','SE','S','SO','O','NO'];return{kmh:base+Math.round(Math.abs(Math.sin(S.time*.05))*7),dir:dirs[((Math.floor(S.time/47)%8)+8)%8]}}
+function caregiver(){return alive().find(m=>m.job==='cuidador/a'&&m.age>=13&&Math.hypot(m.x-8,m.y-19)<28&&m.order==='descansar'&&!m.returning)}
 function log(m){S.log.unshift(m);S.log=S.log.slice(0,6);renderHUD()}
 function alive(){return S.members.filter(m=>m.hp>0)}
 function checkEnd(){
@@ -83,13 +108,22 @@ function checkEnd(){
  if(why){S.over=true;log('☠ '+why);showEnd(why)}
 }
 function showEnd(why){const e=$('#clan-end');if(e){e.style.display='flex';$('#clan-end-msg').textContent=why}}
-function nearestNode(kind,x,y){let best=null,bd=1e9;for(const n of S.nodes){if(n.kind!==kind||n.hp<=0)continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;best=n}}return best}
+function nearestNode(kind,x,y){let best=null,bd=1e9;for(const n of S.nodes){if(n.kind!==kind||n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;best=n}}return best}
 function orderTarget(order,m){
- if(order==='madera')return nearestNode('arbol',m.x,m.y);
- if(order==='piedra'||order==='cobre')return nearestNode('roca',m.x,m.y);
- if(order==='alimentos'||order==='arcilla'||order==='cultivar')return nearestNode('arbusto',m.x,m.y);
+ if(order==='explorar'){ // rumbo a lo desconocido: borde de niebla más cercano en una dirección
+  for(let r=70;r<=300;r+=35)for(let k=0;k<16;k++){const a=k/16*6.283+(m.id.charCodeAt(0)%7);
+   const x=Math.max(-300,Math.min(300,m.x+Math.cos(a)*r)),y=Math.max(-300,Math.min(300,m.y+Math.sin(a)*r));
+   if(!isExplored(x,y)&&!isBlocked(x,y))return{x,y,kind:'explorar',hp:999}}
+  return{x:0,y:15,kind:'cueva',hp:999}}
+ if(order==='madera')return nearestNode('arbol',m.x,m.y)||nearestNode('arbusto',m.x,m.y);
+ if(order==='piedra'||order==='cobre')return nearestNode('roca',m.x,m.y)||nearestNode('cantera',m.x,m.y);
+ if(order==='mineral')return nearestNode('mineral',m.x,m.y)||nearestNode('cantera',m.x,m.y);
+ if(order==='arcilla')return nearestNode('arcilla',m.x,m.y);
+ if(order==='arena')return nearestNode('arena',m.x,m.y);
+ if(order==='orilla')return nearestNode('agua_recurso',m.x,m.y);
+ if(order==='alimentos'||order==='cultivar')return nearestNode('arbusto',m.x,m.y);
  if(order==='cazar'||order==='trampas'||order==='domesticar')return nearestNode('animal',m.x,m.y);
- if(order==='agua'||order==='pescar')return{x:150,y:0,kind:'rio',hp:999};
+ if(order==='agua'||order==='pescar')return isExplored(150,0)?{x:150,y:0,kind:'rio',hp:999}:null;
  if(order==='camino')return{x:m.x+30,y:m.y,kind:'camino',hp:999};
  return{x:0,y:15,kind:'cueva',hp:999};
 }
@@ -150,8 +184,13 @@ function setDestination(m,x,y){
 function giveOrder(ids,order,point){
  ids.forEach(id=>{const m=S.members.find(v=>v.id===id);if(!m||m.hp<=0)return;
   if(m.role==='bebé'&&order!=='descansar'){log('👶 El bebé no puede salir: necesita cuidados en la cueva.');return}
-  m.order=order;m.work=0;m.buildPoint=null;m.returning=null;m.resumeOrder=null;
+  if(point&&order!=='explorar'&&order!=='descansar'&&!isExplored(point.x,point.y)){
+   log('🌫 '+m.name+' no sabe qué hay en la niebla de guerra. Primero 🧭 Explorar hasta descubrirlo.');return}
   const t=point?nearestForOrder(order,point.x,point.y):orderTarget(order,m);
+  if(!t){log('🌫 Sin recursos descubiertos para «'+order+'»: nadie conoce lo que oculta la niebla. Ordena 🧭 Explorar.');return}
+  if(order==='madera'&&t.kind==='arbol'&&!S.tech.has('hacha')){
+   log('🪓 Para talar árboles hace falta descubrir el Hacha de piedra (🌳 Conocimiento). A mano solo arbustos pequeños: 50 madera.');return}
+  m.order=order;m.work=0;m.buildPoint=null;m.returning=null;m.resumeOrder=null;
   m.target=t;
   const idx=ids.indexOf(id),ang=idx*2.4,off=ids.length>1?3.2:0;
   let dx=t?t.x+Math.cos(ang)*off:0,dy=t?t.y+Math.sin(ang)*off:15;
@@ -163,9 +202,9 @@ function giveOrder(ids,order,point){
  renderHUD();
 }
 function nearestForOrder(order,x,y){
- const kind={madera:'arbol',piedra:'roca',cobre:'roca',alimentos:'arbusto',arcilla:'arbusto',cultivar:'arbusto',cazar:'animal',trampas:'animal',domesticar:'animal'}[order];
+ const kind={madera:'arbol',piedra:'roca',cobre:'cantera',mineral:'mineral',alimentos:'arbusto',arcilla:'arcilla',arena:'arena',orilla:'agua_recurso',cultivar:'arbusto',cazar:'animal',trampas:'animal',domesticar:'animal'}[order];
  if(!kind)return{x,y,kind:'punto',hp:999};
- return nearestNode(kind,x,y)||{x,y,kind:'punto',hp:999};
+ return nearestNode(kind,x,y)||(order==='madera'?nearestNode('arbusto',x,y):order==='mineral'?nearestNode('cantera',x,y):null);
 }
 function consumeFromBag(m){
  // Bolsa compartida (100 entre agua, comida y material): puede comer/beber de lo que lleva,
@@ -260,13 +299,13 @@ function tickWeather(dt){
  w.timer+=dt;
  // fenómenos móviles
  if(w.kind==='tornado'){w.x+=dt*9;w.y+=Math.sin(S.time*.5)*dt*14;
-  for(const m of alive())if(Math.hypot(m.x-w.x,m.y-w.y)<16)m.hp-=dt*9;
+  for(const m of alive())if(Math.hypot(m.x-w.x,m.y-w.y)<16)m.hp-=dt*22;
   for(const n of S.nodes)if(n.hp>0&&Math.hypot(n.x-w.x,n.y-w.y)<14)n.hp-=dt*30;
   S.pathsBuilt=S.pathsBuilt.filter(p=>Math.hypot(p.x-w.x,p.y-w.y)>12);
   if(Math.hypot(w.x,w.y-4)<20)S.cave.hp-=dt*6*(1-S.cave.resistance/100);
   if(w.x>300)setWeather('normal');}
  if(w.kind==='tsunami'){w.x-=dt*16;
-  for(const m of alive())if(Math.abs(m.x-w.x)<12&&m.x>40)m.hp-=dt*12;
+  for(const m of alive())if(Math.abs(m.x-w.x)<12&&m.x>40)m.hp-=dt*26;
   if(w.x<40&&!w.hit){w.hit=1;S.res.comida=Math.max(0,S.res.comida-15);S.res.madera=Math.max(0,S.res.madera-10);
    S.cave.hp-=40*(1-S.cave.resistance/100);log('🌊 La ola golpea el campamento: -comida, -madera y daño a la cueva.')}
   if(w.x<-60)setWeather('normal');}
@@ -279,14 +318,14 @@ function tickWeather(dt){
   case 'lluvia':S.res.agua+=3;S.fire=Math.max(0,S.fire-7);
    if(Math.random()<.3)log('🌧 Lluvia extrema: +agua, fuego débil y barro.');break;
   case 'inundacion':S.res.comida=Math.max(0,S.res.comida-2);
-   alive().forEach(m=>{if(m.x>95)m.hp-=4});
+   alive().forEach(m=>{if(m.x>95)m.hp-=11});
    S.pathsBuilt=S.pathsBuilt.filter(p=>p.x<110);
    log('🌊 Inundación: comida pudriéndose y peligro junto al río.');break;
   case 'nieve':outside.forEach(m=>m.hp-=1.6);S.fire=Math.max(0,S.fire-3);break;
   case 'frio':alive().forEach(m=>{if(Math.hypot(m.x,m.y)>24||S.fire<=0)m.hp-=3.2});
    if(S.fire>0&&S.res.madera>=1)S.res.madera-=1;break;
   case 'viento':S.fire=Math.max(0,S.fire-5);break;
-  case 'huracan':outside.forEach(m=>m.hp-=3.4);
+  case 'huracan':outside.forEach(m=>m.hp-=9);
    S.cave.hp-=9*(1-S.cave.resistance/100);
    S.nodes.forEach(n=>{if(n.kind==='arbol'&&Math.random()<.04)n.hp-=40});
    S.fire=Math.max(0,S.fire-10);log('🌀 Huracán: daño fuera, árboles y cueva castigados.');break;
@@ -374,8 +413,18 @@ function draw(){
  river(165,46,'rgba(146,118,74,.85)');       // orilla arenosa
  river(165,42,'#2f6184');                    // agua
  river(158,15,'rgba(150,210,240,.35)');      // brillo
+ // reflexión animada en el agua: brillos y siluetas espejadas junto a la orilla
+ ctx.save();ctx.beginPath();
+ for(let i=0;i<=44;i++){const a=i/44*Math.PI*2;const[sx,sy]=P(165+Math.cos(a)*42,Math.sin(a)*340);i?ctx.lineTo(sx,sy):ctx.moveTo(sx,sy)}
+ ctx.closePath();ctx.clip();
+ for(let i=0;i<70;i++){const wy=-320+((i*47+S.time*9)%640),wx=132+((i*29)%66);
+  const[rx2,ry2]=P(wx,wy);ctx.strokeStyle='rgba(210,240,255,'+(.18+.22*Math.abs(Math.sin(S.time*2+i)))+')';
+  ctx.lineWidth=Math.max(1,dpr);ctx.beginPath();ctx.moveTo(rx2-9*dpr,ry2);ctx.lineTo(rx2+9*dpr,ry2);ctx.stroke()}
+ for(const n of S.nodes){if(n.hp<=0||n.x<105||n.x>150)continue;const[rx2,ry2]=P(330-n.x,n.y);
+  ctx.fillStyle='rgba(20,50,35,.28)';ctx.beginPath();ctx.ellipse(rx2,ry2+8*dpr,10*dpr,18*dpr,0,0,7);ctx.fill()}
+ ctx.restore();
  {const[x,y]=P(150,-14);ctx.fillStyle='rgba(255,255,255,.85)';ctx.font=`${12*dpr}px sans-serif`;ctx.textAlign='center';
-  ctx.fillText('río · vado',x,y)}
+  ctx.fillText('💧 río/mar · vado · prof. '+waterDepth(165,0)+' m',x,y)}
  // caminos construidos: losas de tierra en rombo
  for(const p of S.pathsBuilt)diamond(p.x,p.y,4.6,'rgba(178,140,90,.9)');
  // entidades ordenadas por profundidad isométrica (x+y): lo de delante tapa lo de detrás
@@ -487,9 +536,35 @@ function draw(){
     if(m.path&&m.path.length){ctx.strokeStyle='rgba(255,215,106,.8)';ctx.setLineDash([5,5]);
      ctx.beginPath();ctx.moveTo(x,y);m.path.forEach(w=>{const[wx,wy]=P(w.x,w.y);ctx.lineTo(wx,wy)});ctx.stroke();ctx.setLineDash([])}}
    const spr=m.state==='go'?'jugador-camina':m.state==='work'?'jugador-recolecta':'jugador-idle';
-   const mh=(m.age<13?4.6:6.6)*sc,bob=m.state==='go'?Math.abs(Math.sin(S.time*7+m.x))*0.35*sc:0;
-   if(!drawSprite(ctx,spr,x,y+.6*sc-bob,mh*.62,mh,m.face<0)){
-    ctx.fillStyle=m.sex==='F'?'#c97b5a':'#7a9cc6';ctx.beginPath();ctx.arc(x,y-.85*sc,.55*sc,0,7);ctx.fill()}
+   const mh=(m.role==='bebé'?2.2:m.age<13?4.4:6.6)*sc,bob=m.state==='go'?Math.abs(Math.sin(S.time*7+m.x))*0.35*sc:0;
+   const phase=S.time*9+m.x*2+m.y,swing=m.state==='go'?Math.sin(phase)*1.05*sc:0;
+   if(m.role==='bebé'){ // bebé de verdad: hatillo junto al fuego, cabeza grande, gateo
+    ctx.fillStyle='#d9b48a';ctx.beginPath();ctx.ellipse(x,y-.7*sc,1.5*sc,.85*sc,-.25,0,7);ctx.fill();
+    ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(x+1.25*sc,y-1.25*sc,.78*sc,0,7);ctx.fill();
+    ctx.strokeStyle='#8a5a35';ctx.lineWidth=Math.max(1.4,.22*sc);
+    ctx.beginPath();ctx.moveTo(x-.5*sc,y-.25*sc);ctx.lineTo(x-1.3*sc,y+.25*sc);
+    ctx.moveTo(x+.45*sc,y-.3*sc);ctx.lineTo(x+1.15*sc,y+.3*sc);ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font=`${11*dpr}px sans-serif`;ctx.textAlign='center';
+    ctx.fillText(caregiver()?'👶':'👶⚠ sin cuidadora',x,y-2.8*sc);
+   }else if(m.age<13){ // niño/a: cabeza grande, cuerpo pequeño, piernas que se mueven
+    ctx.strokeStyle='#6b4a2f';ctx.lineWidth=Math.max(2,.34*sc);ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x,y-1.55*sc);ctx.lineTo(x+swing,y+.35*sc);
+    ctx.moveTo(x,y-1.55*sc);ctx.lineTo(x-swing,y+.35*sc);ctx.stroke();
+    ctx.fillStyle=m.sex==='F'?'#d98a68':'#7a9cc6';
+    ctx.beginPath();ctx.ellipse(x,y-2.25*sc,.78*sc,1.0*sc,0,0,7);ctx.fill();
+    ctx.strokeStyle='#e8b48a';ctx.lineWidth=Math.max(1.6,.26*sc);
+    ctx.beginPath();ctx.moveTo(x-.55*sc,y-2.7*sc);ctx.lineTo(x-.55*sc-swing*.7,y-1.65*sc);
+    ctx.moveTo(x+.55*sc,y-2.7*sc);ctx.lineTo(x+.55*sc+swing*.7,y-1.65*sc);ctx.stroke();
+    ctx.fillStyle='#f2c9a0';ctx.beginPath();ctx.arc(x,y-3.85*sc,1.02*sc,0,7);ctx.fill();
+    ctx.fillStyle='#2b1c10';ctx.beginPath();ctx.arc(x,y-4.25*sc,1.0*sc,Math.PI,0);ctx.fill();
+   }else{
+    if(!drawSprite(ctx,spr,x,y+.6*sc-bob,mh*.62,mh,m.face<0)){
+     ctx.fillStyle=m.sex==='F'?'#c97b5a':'#7a9cc6';ctx.beginPath();ctx.arc(x,y-.85*sc,.55*sc,0,7);ctx.fill()}
+    if(m.state==='go'){ // piernas visibles moviéndose bajo el sprite
+     ctx.strokeStyle='#4a3520';ctx.lineWidth=Math.max(2.2,.4*sc);ctx.lineCap='round';
+     ctx.beginPath();ctx.moveTo(x-.35*sc,y-.9*sc);ctx.lineTo(x-.35*sc+swing,y+.55*sc);
+     ctx.moveTo(x+.35*sc,y-.9*sc);ctx.lineTo(x+.35*sc-swing,y+.55*sc);ctx.stroke()}
+   }
    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(x-15*dpr,y-mh-8*dpr,30*dpr,4.5*dpr);
    ctx.fillStyle=m.hp>50?'#7ee787':m.hp>25?'#ffd76a':'#ff7b72';
    ctx.fillRect(x-15*dpr,y-mh-8*dpr,30*dpr*Math.max(0,m.hp/m.maxhp),4.5*dpr);
@@ -507,6 +582,14 @@ function draw(){
    else if(n.kind==='roca')ok=drawSprite(ctx,'roca',x,y+1*sc,n.copa*2.2*sc,n.copa*1.7*sc);
    else if(n.kind==='arbusto')ok=drawSprite(ctx,'arbusto-bayas',x,y+1*sc,n.copa*2*sc,n.copa*1.6*sc);
    else if(n.kind==='animal')ok=drawSprite(ctx,n.h>1.8?'mamut':'ciervo',x,y+1*sc,8.5*sc,7*sc,Math.sin(S.time*.13+n.y)<0);
+   else if(['mineral','cantera','arcilla','arena','agua_recurso'].includes(n.kind)){
+    const icons={oro:'🟡',plata:'⚪',hierro:'🔩',carbon:'⚫',bronce:'🟠',arcilla:'🏺',arena:'🏖',perlas:'🦪',conchas:'🐚',juncos:'🌾',peces:'🐟'};
+    const label=n.kind==='cantera'?'⛏ cantera '+n.mineral:n.kind==='mineral'?icons[n.mineral]+' '+n.mineral:n.kind==='agua_recurso'?icons[n.subtype]+' '+n.subtype:icons[n.kind]+' '+n.kind;
+    diamond(n.x,n.y,n.kind==='cantera'?6:3.2,n.kind==='cantera'?'rgba(105,92,80,.95)':n.kind==='arcilla'?'rgba(160,90,55,.9)':n.kind==='arena'?'rgba(220,190,130,.9)':'rgba(90,90,90,.85)');
+    ctx.font=`${Math.max(13,2.2*sc)}px sans-serif`;ctx.textAlign='center';ctx.fillText(label.split(' ')[0],x,y-1*sc);
+    if(S.cam.scale>2.2){ctx.fillStyle='rgba(0,0,0,.55)';const tw=ctx.measureText(label).width+8*dpr;
+     ctx.fillRect(x-tw/2,y-4.6*sc,tw,15*dpr);ctx.fillStyle='#fff';ctx.font=`${10*dpr}px sans-serif`;ctx.fillText(label,x,y-4.6*sc+11*dpr)}
+    ok=true;}
    if(!ok){ctx.fillStyle=n.kind==='arbol'?'#2f662f':n.kind==='roca'?'#7d7a72':n.kind==='arbusto'?'#4d7a35':'#6b4a2f';
     ctx.beginPath();ctx.ellipse(x,y-(n.h||2)*sc*.5,(n.copa||3)/2*sc,(n.h||2)*sc*.55,0,0,7);ctx.fill()}
   }
@@ -561,6 +644,14 @@ function tick(dt){
  if(S.consumeTimer>=45){S.consumeTimer=0;
   if(S.season===3&&S.fire<=0){alive().forEach(m=>m.hp-=6);log('🥶 Frío invernal sin fuego: daño a todo el clan.')}
  }
+ // Bebé junto al fuego: siempre con cuidadora cerca o muere
+ {const baby=S.members.find(m=>m.role==='bebé');
+  if(baby&&baby.hp>0){baby.x=8;baby.y=19;baby.tx=8;baby.ty=19;baby.path=[];baby.state='idle';baby.order='descansar';
+   const cg=caregiver();
+   if(cg){baby.hp=Math.min(baby.maxhp,baby.hp+dt*.4);baby.satiety=Math.min(100,baby.satiety+dt*.8);baby.thirst=Math.min(100,baby.thirst+dt*.8);baby.careWarn=0}
+   else{baby.hp-=dt*2.2;baby.careWarn=(baby.careWarn||0)-dt;
+    if(baby.careWarn<=0){baby.careWarn=12;log('👶 ¡El bebé está solo junto al fuego! Asigna una cuidadora en la cueva o morirá.')}
+    if(baby.hp<=0&&!baby.deadLogged){baby.deadLogged=true;log('☠ El bebé ha muerto sin cuidadora junto al fuego.')}}}}
  // respawn naturaleza
  for(const n of S.nodes){if(n.hp<=0&&n.respawn>0&&!n.built){n.respawn-=dt;if(n.respawn<=0){n.hp=n.maxhp}}}
  // miembros
@@ -577,6 +668,9 @@ function tick(dt){
    m.x=nx;m.y=ny;risk(m,dt)}
   else if(m.returning&&Math.hypot(m.x,m.y-15)<12){caveStop(m)}
   else if(m.order!=='descansar'&&!m.returning){
+   if(m.order==='explorar'){m.state='idle';const t=orderTarget('explorar',m);
+    if(t&&t.kind==='explorar')setDestination(m,t.x,t.y);else{m.order='descansar';log('🧭 '+m.name+' ha explorado todo lo alcanzable.')}
+    continue}
    m.state='work';m.work+=dt*weatherWork();risk(m,dt*.6);
    const need=m.order==='camino'?12:m.order==='madera'?7:m.order==='cazar'?10:6;
    if(m.work>=need){m.work=0;harvest(m)}
@@ -618,9 +712,21 @@ function harvest(m){
   if(put<amt)log('🎒 Bolsa de '+m.name+' llena ('+BAG_CAP+'/'+BAG_CAP+'): vuelve a depositar a la cueva.');
   if(bagLoad(m)>=BAG_CAP&&!m.returning)goCave(m,'bolsa');};
  switch(m.order){
-  case 'madera':{const t=m.target;if(t&&t.kind==='arbol'){t.hp-=18*mult;gain('madera',Math.max(1,Math.round(t.yield/6*mult)));
-    if(t.hp<=0){t.respawn=t.built?0:240;log('🌲 Árbol de '+t.h.toFixed(0)+' m talado: +'+t.yield+' madera a la bolsa. Rebrota en 4 min si no construyes encima.');gain('madera',t.yield);m.target=nearestNode('arbol',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'piedra':case 'cobre':{const t=m.target;if(t)t.hp-=15;gain('piedra',3*mult);if(t&&t.hp<=0){t.respawn=300;m.target=nearestNode('roca',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
+  case 'madera':{const t=m.target;if(t&&(t.kind==='arbol'||t.kind==='arbusto')){
+    if(t.kind==='arbol'&&!S.tech.has('hacha')){log('🪓 Sin hacha descubierta no se tala el árbol.');m.order='descansar';break}
+    const chunk=Math.min(t.hp,Math.round(12*mult));t.hp-=chunk;gain('madera',chunk);
+    if(t.hp<=0){t.respawn=t.built?0:240;log((t.kind==='arbusto'?'🌿 Arbusto pequeño':'🌲 Árbol de '+t.h.toFixed(0)+' m')+' da '+t.wood+' madera en total. Rebrota en 4 min si no construyes encima.');
+     m.target=nearestNode('arbol',m.x,m.y)||nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+  case 'piedra':case 'cobre':{const t=m.target;if(t){const chunk=t.kind==='cantera'?Math.round(14*mult):Math.min(t.hp,Math.round(14*mult));t.hp-=chunk;gain('piedra',chunk);
+    if(t.kind!=='cantera'&&t.hp<=0){log('🪨 Roca agotada: dio '+t.yield+' piedra según su tamaño.');t.respawn=300;m.target=nearestNode('roca',m.x,m.y)||nearestNode('cantera',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+  case 'mineral':{const t=m.target;if(t){const chunk=t.kind==='cantera'?10:Math.min(t.hp,10);t.hp-=chunk;gain(t.mineral,chunk);
+    if(t.kind==='cantera'&&Math.random()<.2)log('⛏ Cantera de '+t.mineral+' en la montaña: recurso casi infinito.');
+    if(t.kind!=='cantera'&&t.hp<=0){log('💎 Rastro de '+t.mineral+' agotado ('+t.yield+' en total).');t.respawn=600;m.target=nearestNode('mineral',m.x,m.y)||nearestNode('cantera',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+  case 'arcilla':case 'arena':{const t=m.target;if(t){const chunk=Math.min(t.hp,9);t.hp-=chunk;gain(m.order,chunk);
+    if(t.hp<=0){t.respawn=420;m.target=nearestNode(m.order,m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+  case 'orilla':{const t=m.target;if(t){const chunk=Math.min(t.hp,7);t.hp-=chunk;
+    gain(t.subtype==='peces'?'comida':t.subtype,chunk);
+    if(t.hp<=0){t.respawn=360;m.target=nearestNode('agua_recurso',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
   case 'agua':gain('agua',8);break;
   case 'pescar':gain('comida',S.tech.has('anzuelo')?9:4);break;
   case 'alimentos':case 'cultivar':{const t=m.target;if(t)t.hp-=10;gain('comida',m.order==='cultivar'?10:6);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
@@ -641,8 +747,13 @@ function harvest(m){
 let autoT=0;
 function autoOrders(){autoT+=1;if(autoT<50)return;autoT=0;
  const needs=[];if(S.res.comida<45)needs.push('alimentos','cazar','pescar');if(S.res.agua<40)needs.push('agua');if(S.res.madera<35)needs.push('madera');needs.push('piedra','alimentos');
- alive().filter(m=>m.state==='idle'&&!m.returning&&m.role!=='bebé'&&m.satiety>=30&&m.thirst>=30).forEach((m,i)=>{
-  const safe=m.age<13||m.age>60;const pref=ROLE_ORDER[m.job];giveOrder([m.id],safe?(i%2?'alimentos':'agua'):(pref&&pref!=='descansar'?pref:needs[i%needs.length]));});
+ // siempre una cuidadora con el bebé junto al fuego
+ if(!caregiver()){const cg=alive().find(m=>m.age>=13&&(m.job==='cuidador/a'||m.sex==='F'||m.age>60));
+  if(cg){cg.job='cuidador/a';cg.order='descansar';cg.returning=null;setDestination(cg,5,17);log('👶 '+cg.name+' se queda de cuidadora junto al fuego con el bebé.')}}
+ alive().filter(m=>m.state==='idle'&&!m.returning&&m.role!=='bebé'&&m.satiety>=30&&m.thirst>=30&&!(m.job==='cuidador/a'&&Math.hypot(m.x-8,m.y-19)<28)).forEach((m,i)=>{
+  const safe=m.age<13||m.age>60;const pref=ROLE_ORDER[m.job];
+  const ord=safe?(i%2?'alimentos':'agua'):(pref&&pref!=='descansar'?pref:needs[i%needs.length]);
+  if(orderTarget(ord,m))giveOrder([m.id],ord);else giveOrder([m.id],'explorar');});
 }
 function drawSprite(ctx,name,x,y,w,h,flip,alpha){
  const im=SPRITES[name];if(!im||!im.complete||!im.naturalWidth)return false;
@@ -656,6 +767,11 @@ function renderHUD(){
  if(!S)return;
  const el=$('#clan-hud-main');if(!el)return;
  const sel=[...S.selected].map(id=>S.members.find(m=>m.id===id)).filter(Boolean);
+ const resEl=$('#clan-resources');
+ if(resEl)resEl.innerHTML=`<b>🏕 Recursos del clan</b><div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span>🟡oro ${Math.floor(S.res.oro||0)}</span><span>⚪plata ${Math.floor(S.res.plata||0)}</span><span>🔩hierro ${Math.floor(S.res.hierro||0)}</span><span>⚫carbón ${Math.floor(S.res.carbon||0)}</span><span>🟠bronce ${Math.floor(S.res.bronce||0)}</span><span>🏺arcilla ${Math.floor(S.res.arcilla||0)}</span><span>🏖arena ${Math.floor(S.res.arena||0)}</span><span>🦪perlas ${Math.floor(S.res.perlas||0)}</span><span>🐚conchas ${Math.floor(S.res.conchas||0)}</span><span>🌾juncos ${Math.floor(S.res.juncos||0)}</span></div>
+ <button id="clan-auto-btn" onclick="clanAuto()">${S.auto?'⏸ Automático ON':'▶ Automático'}</button>
+ <button onclick="clanOrder('explorar')">🧭 Explorar</button>
+ <button onclick="clanSound()">${soundOn?'🔊 Mar/gaviotas':'🔇 Mar/gaviotas'}</button>`;
  el.innerHTML=`<div class="clan-res"><span>🍖 ${Math.floor(S.res.comida)}</span><span>💧 ${Math.floor(S.res.agua)}</span><span>🪵 ${Math.floor(S.res.madera)}</span><span>🪨 ${Math.floor(S.res.piedra)}</span><span>🔥 ${Math.round(S.fire)}%</span><span>🧠 ${S.knowledge.toFixed(1)}</span><span class="clan-res-wide">👥 ${alive().length}/11 · 🎒 en bolsas ${Math.round(alive().reduce((a,m)=>a+bagLoad(m),0))} · 🕳❤${Math.max(0,Math.round(S.cave.hp))} 🛡${S.cave.resistance}%</span></div>
  <div class="clan-sel">${sel.length?sel.map(m=>`<button class="clan-chip" onclick="clanSelect('${m.id}')">${m.name} · ${m.role} · ❤${Math.round(m.hp)} · 🎒${Math.round(bagLoad(m))}/${BAG_CAP}${bagLoad(m)?' ('+bagText(m)+')':''} · 🍖${Math.round(m.satiety)} 💧${Math.round(m.thirst)} · ${m.returning?'↩ cueva':m.order}</button>`).join(''):'Selecciona un miembro'}</div>
  <div class="clan-orders">${ordersAvailable().map(([id,label])=>`<button onclick="clanOrder('${id}')">${label}</button>`).join('')}
@@ -664,12 +780,11 @@ function renderHUD(){
  <button onclick="clanSpeed()">⏩ x${S.speed}</button><button onclick="clanFire()">🔥 Reavivar</button></div>
  <div class="clan-log">${S.log[0]||''}</div>`;
  const clock=$('#clan-clock');
- if(clock){const icons=['🌸','☀️','🍂','❄️'],left=Math.min(899,Math.max(0,900-(S.time%900)));
-  const mm=String(Math.floor(left/60)).padStart(2,'0'),ss=String(Math.floor(left%60)).padStart(2,'0');
-  const prog=((S.time%900)/900*100).toFixed(1);
-  clock.innerHTML=`<div class="clan-clock-main">${icons[((S.season%4)+4)%4]} <b>${seasonName()}</b> · Año ${S.year} · ⏳ ${mm}:${ss} <span class="clan-temp">${temperature()}°C</span></div>
-  <div class="clan-clock-sub">${weatherLabel().icon} ${weatherLabel().label}${S.weather.kind!=='normal'?' · '+Math.max(0,Math.ceil(S.weather.until-S.time))+'s':''} · ${esc(S.clanName)} · ${S.info.short}</div>
-  <div class="clan-season-bar"><div style="width:${prog}%"></div></div>`}
+ if(clock){const icons=['🌸','☀️','🍂','❄️'],ll=worldToLonLat(S.cam.x,S.cam.y),wind=windInfo();
+  const alt=terrainAlt(S.cam.x,S.cam.y),dep=waterDepth(S.cam.x,S.cam.y);
+  clock.innerHTML=`<div class="clan-clock-main">${icons[((S.season%4)+4)%4]} <b>${seasonName()}</b> · Año ${S.year} <span class="clan-temp">${temperature()}°C</span></div>
+  <div class="clan-clock-sub">${weatherLabel().icon} ${weatherLabel().label} · 💨 viento ${wind.dir} ${wind.kmh} km/h · ⛰ altitud ${alt} m${dep?' · 💧 profundidad '+dep+' m':''} · 📍 lat ${ll.lat.toFixed(3)}°</div>
+  <div class="clan-clock-sub">${esc(S.clanName)} · ${S.info.short}</div>`}
  if($('#clan-cave')&&$('#clan-cave').style.display==='flex'&&document.activeElement.tagName!=='INPUT')renderCave();
 }
 const MAP_ZOOMS={local:{label:'Local',span:0.0045,desc:'≈450 m · tu territorio explorado'},regional:{label:'Regional',span:1.4,desc:'≈150 km · la región de la cuna'},continental:{label:'Continental',span:48,desc:'≈5.000 km · el continente'},global:{label:'Global',span:360,desc:'Planeta completo fijo · 40.075 km'}};
@@ -722,6 +837,28 @@ window.clanMap=(zoom)=>{if(zoom)S.mapZoom=zoom;const m=$('#clan-map');if(m)m.sty
  document.querySelectorAll('.clan-zoom-btn').forEach(b=>b.classList.toggle('active',b.dataset.zoom===S.mapZoom));
  const info=$('#clan-map-info');if(info)info.textContent='Niebla de guerra: solo se ve lo explorado por tu clan. La cuna queda marcada. Mapa fijo semejante al planeta, igual para todos.';
  requestAnimationFrame(()=>drawPlanet($('#clan-map-canvas'),S.mapZoom,false))};
+let soundOn=false,audioCtx=null,seaGain=null,gullTimer=null;
+window.clanSound=()=>{soundOn=!soundOn;
+ if(soundOn&&!audioCtx){try{audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+  const len=audioCtx.sampleRate*3,buf=audioCtx.createBuffer(1,len,audioCtx.sampleRate),d=buf.getChannelData(0);
+  let last=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+.02*w)/1.02;d[i]=last*3.2}
+  const src=audioCtx.createBufferSource();src.buffer=buf;src.loop=true;
+  const filt=audioCtx.createBiquadFilter();filt.type='lowpass';filt.frequency.value=520;
+  seaGain=audioCtx.createGain();seaGain.gain.value=0;
+  const lfo=audioCtx.createOscillator(),lfoG=audioCtx.createGain();
+  lfo.frequency.value=.09;lfoG.gain.value=.035;lfo.connect(lfoG);lfoG.connect(seaGain.gain);
+  src.connect(filt);filt.connect(seaGain);seaGain.connect(audioCtx.destination);src.start();lfo.start();
+  gullTimer=setInterval(()=>{if(!soundOn||!S||S.cam.x<45)return; // gaviotas solo donde hay mar/río
+   const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
+   o.type='sine';o.frequency.setValueAtTime(1450,t);o.frequency.exponentialRampToValueAtTime(950,t+.28);
+   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045,t+.05);g.gain.exponentialRampToValueAtTime(.0001,t+.34);
+   o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+.36)},4200);
+ }catch(e){}}
+ if(audioCtx&&audioCtx.resume)audioCtx.resume();
+ log(soundOn?'🔊 Sonido de mar y gaviotas cerca del agua.':'🔇 Sonido de mar apagado.');renderHUD()};
+function tickSeaSound(){if(!seaGain||!S)return;
+ const near=soundOn?Math.max(0,Math.min(1,(S.cam.x-20)/130)):0; // solo donde hay mar/río al este
+ seaGain.gain.setTargetAtTime(near*.14,audioCtx.currentTime,.4)}
 window.clanSelect=id=>{S.selected=new Set([id]);renderHUD()};
 window.clanOrder=o=>giveOrder([...S.selected],o);
 window.clanAuto=()=>{S.auto=!S.auto;log(S.auto?'▶ Modo automático: el clan se organiza intentando sobrevivir.':'⏸ Automático apagado: mandas tú, Ancestro.');renderHUD()};
@@ -789,9 +926,9 @@ function bindCanvas(){
    const near=nearestForOrder('madera',p.x,p.y);
    let order='descansar';
    // orden según lo tocado: árbol/roca/arbusto/animal/río/cueva
-   let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0)continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
+   let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
    if(S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r*.82))order='camino';
-   else if(best)order={arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar'}[best.kind]||'descansar';
+   else if(best)order={arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]||'descansar';
    else if(p.x>120)order='agua';else if(Math.hypot(p.x,p.y-4)<17)order='descansar';
    else order=[...S.selected].map(id=>S.members.find(m=>m.id===id)).find(Boolean)?.order||'alimentos';
    giveOrder([...S.selected],order,p);log('👉 Orden: '+order+' en el punto marcado.');
@@ -804,9 +941,9 @@ function bindCanvas(){
    if(Math.hypot(p.x,p.y-4)<16&&!m){clanCave();log('🕳 Habitantes de la cueva de '+S.clanName+'.')}
    else if(m){S.selected=new Set([m.id]);log('👤 '+m.name+' · '+m.role+' · '+m.job+' · ❤'+Math.round(m.hp)+' · orden: '+m.order)}
    else if(S.selected.size){ // móvil: toque destino = orden; PC izquierdo en vacío también mueve/ordena suave
-    let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0)continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
+    let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
     const order=S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r*.82)?'camino':
-     best?({arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar'}[best.kind]):(p.x>120?'agua':'descansar');
+     best?({arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]):(p.x>120&&isExplored(p.x,p.y)?'agua':'explorar');
     giveOrder([...S.selected],order,p);
    }
   }
@@ -814,6 +951,7 @@ function bindCanvas(){
  });
 }
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;tick(dt);draw();
+ tickSeaSound();
  if(Math.floor(ts/500)!==Math.floor((ts-dt*1000)/500)){renderHUD();drawPlanet($('#clan-minimap'),'continental',true)}
  raf=requestAnimationFrame(loop)}
 function startClan(biome){
@@ -822,6 +960,7 @@ function startClan(biome){
  let scr=$('#screen-clan');
  if(!scr){scr=document.createElement('div');scr.id='screen-clan';scr.className='screen';document.body.appendChild(scr)}
  scr.innerHTML=`<canvas id="clan-canvas" aria-label="Mapa del clan"></canvas>
+ <div id="clan-resources" aria-label="Recursos del clan"></div>
  <div id="clan-clock" aria-label="Estación y tiempo"></div>
  <div id="clan-alert" role="alert"></div>
  <div id="clan-hud">
@@ -842,6 +981,12 @@ function startClan(biome){
 const css=document.createElement('style');css.textContent=`
 #screen-clan{position:fixed;inset:0;background:#1c2415;overflow:hidden}
 #clan-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#clan-resources{position:absolute;top:calc(8px + env(safe-area-inset-top));left:8px;z-index:7;max-width:min(46vw,340px);
+ color:#fff3df;font-family:system-ui;background:linear-gradient(180deg,rgba(46,29,16,.92),rgba(24,15,8,.88));
+ border:1px solid #e8b477;border-radius:16px;padding:8px 10px;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+#clan-resources button{min-height:42px;margin:6px 5px 0 0;padding:8px 11px;border-radius:12px;border:1px solid #e8b477;
+ background:linear-gradient(180deg,#4a2c17,#33200f);color:#fff3df;font-size:13.5px;cursor:pointer}
+#clan-auto-btn{outline:2px solid #ffd76a;font-weight:bold}
 #clan-clock{position:absolute;top:calc(8px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:7;
  min-width:min(92vw,430px);text-align:center;color:#fff3df;font-family:Georgia,serif;
  background:linear-gradient(180deg,rgba(46,29,16,.92),rgba(24,15,8,.88));border:1px solid #e8b477;
@@ -884,10 +1029,10 @@ const css=document.createElement('style');css.textContent=`
 .clan-map-panel{max-width:920px}.clan-zoom-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .clan-zoom-btn.active{background:#8a5a24!important;outline:2px solid #ffd76a}
 #clan-map-canvas{display:block;width:100%;height:min(58dvh,520px);border-radius:12px;background:#0d2c44}
-@media(max-width:820px){#clan-hud{grid-template-columns:82px 1fr;gap:7px;padding:7px}#clan-map-btn{width:82px}#clan-map-btn canvas{min-height:56px}#clan-map-canvas{height:52dvh}.clan-res{font-size:12.5px;gap:4px}.clan-res span{padding:2px 7px}.clan-res-wide{display:none}.clan-help{display:none}#clan-hud button{min-height:46px}.clan-clock-main{font-size:15px}#clan-clock{min-width:min(94vw,360px);padding:6px 10px 8px}#clan-alert{top:calc(80px + env(safe-area-inset-top));font-size:13px}}`;
+@media(max-width:820px){#clan-resources{width:46vw;box-sizing:border-box;max-width:46vw;padding:6px 7px;max-height:38dvh;overflow:auto}#clan-resources .clan-res{font-size:10.5px}#clan-resources button{min-height:38px;padding:6px 8px;font-size:12px}#clan-clock{left:auto!important;right:8px;transform:none!important;min-width:0!important;width:46vw!important;box-sizing:border-box;padding:6px 7px}.clan-clock-main{font-size:13px}.clan-clock-sub{font-size:10.5px}#clan-hud{grid-template-columns:82px 1fr;gap:7px;padding:7px}#clan-map-btn{width:82px}#clan-map-btn canvas{min-height:56px}#clan-map-canvas{height:52dvh}.clan-res{font-size:12.5px;gap:4px}.clan-res span{padding:2px 7px}.clan-res-wide{display:none}.clan-help{display:none}#clan-hud button{min-height:46px}.clan-clock-main{font-size:15px}#clan-clock{min-width:min(94vw,360px);padding:6px 10px 8px}#clan-alert{top:calc(80px + env(safe-area-inset-top));font-size:13px}}`;
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,setDestination,giveOrder,setWeather};window.clanWeather=setWeather;
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater};window.clanWeather=setWeather;
 const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450)},300);
 })();
