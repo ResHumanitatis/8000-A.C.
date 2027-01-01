@@ -1578,6 +1578,9 @@
   #intro-actions button,#btn-skip-intro{min-height:50px;min-width:132px;padding:10px 20px;border:1px solid #e8b477;border-radius:14px 5px;background:rgba(24,15,9,.88);color:#fff3df;font-family:var(--display-font);font-variant:small-caps;letter-spacing:1.2px;font-size:.9rem;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.5)}
   #btn-intro-sound{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:9;min-height:44px;padding:9px 14px;border:1px solid rgba(232,180,119,.85);border-radius:999px;background:rgba(20,12,7,.72);color:#fff3df;font-family:var(--display-font);font-size:.82rem;letter-spacing:.8px;cursor:pointer;backdrop-filter:blur(3px)}
   #btn-continue-intro{background:linear-gradient(180deg,#8f3a22,#5f2415)}
+  #intro-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0b0705;z-index:2}
+  #intro-progress{width:min(520px,86vw);height:5px;border-radius:99px;background:rgba(255,243,223,.25);overflow:hidden;display:none}
+  #intro-progress-bar{height:100%;width:0;background:#e8b477;transition:width .3s linear}
   #save-panel,#shared-panel{position:relative;z-index:9}
   @media(max-width:820px){#intro-content{gap:6px;padding:28px 12px calc(10px + env(safe-area-inset-bottom))}#intro-msg{min-height:3.9em;font-size:.92rem;padding:2px 4px}#intro-actions{width:100%}#intro-actions button{flex:1;min-width:120px}#intro-kicker{letter-spacing:3px}}
   @media(prefers-reduced-motion:reduce){.parietal-img,#fire-shadows,#fire-glow{animation:none;transition:opacity .4s}}
@@ -1588,7 +1591,7 @@
 <div id="global-tooltip"><h4 id="tt-name">Objeto</h4><div class="tt-stats" id="tt-stats">Armadura: 0</div><div class="tt-desc" id="tt-desc">Desc</div></div>
 
 <div id="screen-loading" class="screen"><h1 style="margin-bottom:18px;">8000 A.C.</h1><div class="spinner"></div><div class="loading-text" id="loading-msg">Generando...</div></div>
-<div id="screen-intro" class="screen active"><div id="parietal-stage" aria-hidden="true"><img class="parietal-img" data-scene="0" src="./public/assets/intro/cueva-caza.svg" alt=""><img class="parietal-img pos-right" data-scene="1" src="./public/assets/intro/cueva-caza.svg" alt=""><img class="parietal-img" data-scene="2" src="./public/assets/intro/noche-competencia.svg" alt=""><img class="parietal-img pos-left" data-scene="3" src="./public/assets/intro/noche-competencia.svg" alt=""><img class="parietal-img" data-scene="4" src="./public/assets/intro/gran-ancestro-fuego.svg" alt=""><img class="parietal-img" data-scene="5" src="./public/assets/intro/aldea-camino.svg" alt=""><img class="parietal-img pos-right" data-scene="6" src="./public/assets/intro/aldea-camino.svg" alt=""><div id="fire-glow"></div><div id="fire-shadows"></div></div><button type="button" id="btn-intro-sound" aria-pressed="true" onclick="toggleIntroSound(event)">🔊 Sonido</button><div id="intro-content"><div id="intro-kicker">8.000 A.C.</div><div id="intro-msg" class="cinematic-text" aria-live="polite"></div><div id="intro-dots"></div><div id="intro-actions"><button type="button" id="btn-continue-intro" onclick="nextIntroScene()">Continuar</button><button type="button" id="btn-skip-intro" onclick="skipIntro()">Saltar intro</button></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><div id="shared-panel"><div id="shared-info"></div><div class="save-row"><button type="button" onclick="acceptSharedPlace()">Ir a ese lugar</button><button type="button" onclick="createAtSharedPlace()">Crear partida allí</button><button type="button" onclick="dismissSharedPlace()">Ignorar enlace</button></div></div></div></div>
+<div id="screen-intro" class="screen active"><div id="parietal-stage" aria-hidden="true"><img class="parietal-img" data-scene="0" src="./public/assets/intro/cueva-caza.svg" alt=""><img class="parietal-img pos-right" data-scene="1" src="./public/assets/intro/cueva-caza.svg" alt=""><img class="parietal-img" data-scene="2" src="./public/assets/intro/noche-competencia.svg" alt=""><img class="parietal-img pos-left" data-scene="3" src="./public/assets/intro/noche-competencia.svg" alt=""><img class="parietal-img" data-scene="4" src="./public/assets/intro/gran-ancestro-fuego.svg" alt=""><img class="parietal-img" data-scene="5" src="./public/assets/intro/aldea-camino.svg" alt=""><img class="parietal-img pos-right" data-scene="6" src="./public/assets/intro/aldea-camino.svg" alt=""><div id="fire-glow"></div><div id="fire-shadows"></div></div><video id="intro-video" data-src="./public/assets/intro/intro-8000ac-web.mp4.b64.parts" poster="./public/assets/intro/cueva-caza.svg" playsinline preload="metadata" aria-label="Vídeo de introducción de 8.000 A.C."></video><button type="button" id="btn-intro-sound" aria-pressed="true" onclick="toggleIntroSound(event)">🔊 Sonido</button><div id="intro-content"><div id="intro-kicker">8.000 A.C.</div><div id="intro-msg" class="cinematic-text" aria-live="polite"></div><div id="intro-dots" style="display:none"></div><div id="intro-progress"><div id="intro-progress-bar"></div></div><div id="intro-actions"><button type="button" id="btn-continue-intro" onclick="continueIntro()">▶ Ver intro</button><button type="button" id="btn-skip-intro" onclick="skipIntro()">Saltar intro</button></div><div id="save-panel"><div class="save-info" id="save-info"></div><div class="save-row"><button type="button" class="primary" onclick="continueGame()">Continuar partida</button><button type="button" onclick="newGameFromIntro()">Nueva partida</button><button type="button" class="danger" onclick="deleteSaveFromIntro()">Borrar guardado</button></div></div><div id="shared-panel"><div id="shared-info"></div><div class="save-row"><button type="button" onclick="acceptSharedPlace()">Ir a ese lugar</button><button type="button" onclick="createAtSharedPlace()">Crear partida allí</button><button type="button" onclick="dismissSharedPlace()">Ignorar enlace</button></div></div></div></div>
 
 <div id="screen-biome" class="screen">
   <h1>Elige tu Cuna</h1>
@@ -2792,14 +2795,53 @@ function startIntroMusic(){
   }catch(e){}
 }
 function stopIntroMusic(){introTimers.forEach(clearInterval);introTimers=[];if(introAudioCtx&&introMaster){try{introMaster.gain.linearRampToValueAtTime(0,introAudioCtx.currentTime+.8);const c=introAudioCtx;setTimeout(()=>{try{c.close();}catch(e){}},900);}catch(e){}introAudioCtx=null;introMaster=null;}}
-function toggleIntroSound(ev){if(ev)ev.stopPropagation();introSoundOn=!introSoundOn;updateIntroSoundBtn();if(introSoundOn)startIntroMusic();else stopIntroMusic();}
-document.addEventListener('pointerdown',()=>{if(!introDone)startIntroMusic();},{passive:true});
-document.addEventListener('keydown',()=>{if(!introDone)startIntroMusic();});
-function finishIntro(){ stopIntroMusic(); if(introDone) return; introDone=true; clearTimeout(cinTimer); if(readSaveRaw()){ showSavePanel(); return; } goToScreen('screen-biome'); }
+function toggleIntroSound(ev){if(ev)ev.stopPropagation();introSoundOn=!introSoundOn;updateIntroSoundBtn();const v=document.getElementById('intro-video');if(v)v.muted=!introSoundOn;if(introVideoStarted){stopIntroMusic();}else if(introSoundOn)startIntroMusic();else stopIntroMusic();}
+document.addEventListener('pointerdown',()=>{if(!introDone&&!introVideoStarted)startIntroMusic();},{passive:true});
+document.addEventListener('keydown',()=>{if(!introDone&&!introVideoStarted)startIntroMusic();});
+function finishIntro(){ const v=document.getElementById('intro-video'); if(v){try{v.pause();}catch(e){}} stopIntroMusic(); if(introDone) return; introDone=true; clearTimeout(cinTimer); if(readSaveRaw()){ showSavePanel(); return; } goToScreen('screen-biome'); }
 function nextIntroScene(){ if(introDone) return; if(introScene>=INTRO_SCENES.length-1){ finishIntro(); return; } introScene++; renderIntroScene(); scheduleIntro(); }
 function skipIntro(){ finishIntro(); }
+let introVideoStarted=false,introVideoReady=false;
+async function loadIntroVideo(){
+  const v=document.getElementById('intro-video'); if(!v||introVideoReady) return v;
+  const src=v.dataset.src;
+  try{
+    if(src.endsWith('.b64.parts')){
+      let txt=''; for(let i=1;i<=4;i++){ const r=await fetch(src+'.'+i); if(!r.ok) throw new Error(r.status); txt+=await r.text(); }
+      const b64=txt.replace(/\s/g,'');
+      const bin=atob(b64), bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+      v.src=URL.createObjectURL(new Blob([bytes],{type:'video/mp4'}));
+    } else v.src=src;
+    introVideoReady=true;
+  }catch(e){ v.style.display='none'; startParietalIntro(); }
+  return v;
+}
+async function continueIntro(){
+  if(introDone) return;
+  const v=document.getElementById('intro-video');
+  if(!introVideoStarted){
+    introVideoStarted=true; clearTimeout(cinTimer);
+    const btn=document.getElementById('btn-continue-intro'); btn.innerText='Cargando…'; btn.disabled=true;
+    await loadIntroVideo(); btn.disabled=false;
+    if(!introVideoReady) return;
+    v.muted=!introSoundOn; updateIntroSoundBtn();
+    try{ await v.play(); }catch(e){ v.muted=true; introSoundOn=false; updateIntroSoundBtn(); try{await v.play();}catch(e2){} }
+    btn.innerText='Continuar';
+    const msg=document.getElementById('intro-msg'); msg.innerText=''; msg.style.minHeight='0';
+    document.getElementById('intro-progress').style.display='block';
+    return;
+  }
+  finishIntro();
+}
+(function initIntroVideo(){
+  const v=document.getElementById('intro-video'); if(!v) return;
+  v.addEventListener('ended',()=>finishIntro());
+  v.addEventListener('timeupdate',()=>{const b=document.getElementById('intro-progress-bar'); if(b&&v.duration) b.style.width=(100*v.currentTime/v.duration)+'%';});
+  v.addEventListener('error',()=>{ if(introVideoStarted){v.style.display='none'; startParietalIntro();} });
+})();
 function skipOutro() { clearTimeout(cinTimer); triggerLoading('screen-game', 'Cargando: Abrigo Rocoso'); }
-startParietalIntro();
+(function initIntroScreen(){ introDone=false; introScene=0; renderIntroScene(); const msg=document.getElementById('intro-msg'); msg.innerText='Corren los años de la piedra nueva…'; msg.classList.add('visible'); setTimeout(()=>{ if(!introVideoStarted&&!introDone){ msg.innerText='Corren los años de la piedra nueva…'; const b=document.getElementById('btn-continue-intro'); if(b)b.innerText='▶ Ver intro'; } },250); })();
 
 function selectBiome(id) {
   STATE.biome = id;
