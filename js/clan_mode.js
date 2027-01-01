@@ -243,6 +243,36 @@ function checkEnd(){
 }
 function showEnd(why){const e=$('#clan-end');if(e){e.style.display='flex';$('#clan-end-msg').textContent=why}}
 function nearestNode(kind,x,y){let best=null,bd=1e9;for(const n of S.nodes){if(n.kind!==kind||n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-x,n.y-y);if(d<bd){bd=d;best=n}}return best}
+// Agua desde la orilla: el destino es tierra firme junto al río, sin pegarse ni meterse en el agua.
+const WATER_WORK_R=5; // radio razonable (m) para empezar a coger agua/pescar/recoger en la orilla
+function riverBankPoint(m,nearY){ // orilla seca descubierta más cercana a m, cerca de la altura pedida
+ let best=null,bs=1e18;
+ for(let yy=-320;yy<=320;yy+=8){
+  const edge=42*Math.sqrt(Math.max(0,1-(yy/340)*(yy/340)));
+  for(const side of[-1,1]){
+   const wx=165+side*edge,x=165+side*(edge+4),y=yy;
+   if(isWater(x,y)||isBlocked(x,y,{kind:'humano'}))continue;
+   if(!isExplored(x,y)&&!isExplored(wx,y))continue; // nadie conoce la orilla dentro de la niebla
+   const score=Math.hypot(x-m.x,y-m.y)+Math.abs(y-(nearY??m.y))*.35;
+   if(score<bs){bs=score;best={x,y,wx,wy:y,kind:'rio',hp:999}}
+  }
+ }
+ return best;
+}
+function bankPointNear(x,y,fromX,fromY){ // tierra firme junto a un recurso del agua, del lado de quien viene
+ for(const exploredOnly of[true,false]){
+  let best=null,bs=1e18;
+  for(let r=3;r<=56;r+=1.5)for(let a=0;a<40;a++){
+   const nx=x+Math.cos(a/40*6.283)*r,ny=y+Math.sin(a/40*6.283)*r;
+   if(isWater(nx,ny)||isBlocked(nx,ny,{kind:'humano'}))continue;
+   if(exploredOnly&&!isExplored(nx,ny))continue;
+   const score=r*2+Math.hypot(nx-fromX,ny-fromY)*.35; // orilla seca más cercana al recurso, del lado de quien viene
+   if(score<bs){bs=score;best={x:nx,y:ny}}
+  }
+  if(best)return best;
+ }
+ return null;
+}
 function orderTarget(order,m){
  if(order==='explorar'){ // rumbo a lo desconocido: borde de niebla más cercano en una dirección
   for(let r=70;r<=300;r+=35)for(let k=0;k<16;k++){const a=k/16*6.283+(m.id.charCodeAt(0)%7);
@@ -259,8 +289,7 @@ function orderTarget(order,m){
  if(order==='cazar'||order==='trampas'||order==='domesticar')return nearestNode('animal',m.x,m.y);
  if(order==='atacar'){let best=null,bd=1e9;for(const f of S.hostiles){if(f.hp<=0)continue;const d=Math.hypot(f.x-m.x,f.y-m.y);if(d<bd){bd=d;best=f}}
   return best||nearestNode('animal',m.x,m.y)}
- if(order==='agua'||order==='pescar'){for(const yy of[0,-30,30,-70,70,-120,120])for(const xx of[124,127,130,206,203,200])
-   if(isExplored(xx,yy)&&waterDepth(xx,yy)<.5)return{x:xx,y:yy,kind:'rio',hp:999};return null}
+ if(order==='agua'||order==='pescar')return riverBankPoint(m,m.y); // orilla seca descubierta, sin meterse en el río
  if(order==='camino')return{x:m.x+30,y:m.y,kind:'camino',hp:999};
  return{x:0,y:15,kind:'cueva',hp:999};
 }
@@ -359,14 +388,22 @@ function giveOrder(ids,order,point,exact){
   if(order!=='refugio'){m.inside=false;m.sheltering=false} // una orden nueva saca del refugio
   if(point&&order!=='explorar'&&order!=='descansar'&&!isExplored(point.x,point.y)){
    log('🌫 '+m.name+' no sabe qué hay en la niebla de guerra. Primero 🧭 Explorar hasta descubrirlo.');return}
-  const t=(exact&&exact.hp>0)?exact:(point?nearestForOrder(order,point.x,point.y):orderTarget(order,m)); // exacto: el nodo tocado
+  let t=(exact&&exact.hp>0)?exact:(point?nearestForOrder(order,point.x,point.y):orderTarget(order,m)); // exacto: el nodo tocado
   if(!t){log('🌫 Sin recursos descubiertos para «'+order+'»: nadie conoce lo que oculta la niebla. Ordena 🧭 Explorar.');return}
   if(order==='madera'&&t.kind==='arbol'&&!(S.tech.has('hacha')&&hasAxe(m))){
    log(S.tech.has('hacha')?'🪓 '+m.name+' no lleva hacha: fabrícala en su tarjeta por 5 piedra + 2 madera y equípala para talar árboles. A mano, arbustos pequeños (🪵50).':'🪓 Para talar árboles hace falta descubrir el Hacha de piedra (🌳 Conocimiento) y fabricarla en la tarjeta por 5 piedra + 2 madera. A mano solo arbustos pequeños: 50 madera.');return}
+  if((order==='agua'||order==='pescar')&&t&&isWater(t.x,t.y)){ // tocar el río: se va a la orilla seca, no al agua
+   const bp=riverBankPoint(m,t.y);
+   if(!bp){log('🌫 Sin orilla descubierta para «'+order+'»: explora hasta ver el río.');return}
+   t=bp;
+  }
   m.order=order;m.work=0;m.buildPoint=null;m.returning=null;m.resumeOrder=null;
   m.target=t;
   const idx=ids.indexOf(id),ang=idx*2.4,off=ids.length>1?3.2:0;
   let dx=t?t.x+Math.cos(ang)*off:0,dy=t?t.y+Math.sin(ang)*off:15;
+  if(order==='orilla'&&t){const bp=bankPointNear(t.x,t.y,m.x,m.y);if(bp){dx=bp.x+Math.cos(ang)*off;dy=bp.y+Math.sin(ang)*off}}
+  if((order==='agua'||order==='pescar'||order==='orilla')&&isWater(dx,dy)){dx=t.x;dy=t.y; // el reparto entre varios no los mete en el agua
+   if(order==='orilla'){const bp=bankPointNear(t.x,t.y,m.x,m.y);if(bp){dx=bp.x;dy=bp.y}}}
   if(order==='camino'&&point){m.buildPoint={x:point.x,y:point.y};const f=nearestFree(point.x,point.y);dx=f.x;dy=f.y}
   if(order==='atacar'&&t){dx=t.x;dy=t.y}
   if(t&&(t.kind==='arbol'||t.kind==='roca'||t.kind==='arbusto')){const d=Math.hypot(dx-m.x,dy-m.y)||1;dx-= (dx-m.x)/d*1.6;dy-=(dy-m.y)/d*1.6}
@@ -376,6 +413,7 @@ function giveOrder(ids,order,point,exact){
  renderHUD();
 }
 function nearestForOrder(order,x,y){
+ if(order==='agua'||order==='pescar')return{x,y,kind:'rio',hp:999}; // giveOrder lo pasa a la orilla seca
  if(order==='madera')return S.tech.has('hacha')?(nearestNode('arbol',x,y)||nearestNode('arbusto',x,y)):(nearestNode('arbusto',x,y)||nearestNode('arbol',x,y));
  const kind={madera:'arbol',piedra:'roca',cobre:'cantera',mineral:'mineral',alimentos:'arbusto',arcilla:'arcilla',arena:'arena',orilla:'agua_recurso',cultivar:'arbusto',cazar:'animal',trampas:'animal',domesticar:'animal'}[order];
  if(!kind)return{x,y,kind:'punto',hp:999};
@@ -1020,6 +1058,10 @@ function tick(dt){
   const dest=(m.path&&m.path[0])||{x:m.tx,y:m.ty};
   const dx=dest.x-m.x,dy=dest.y-m.y,d=Math.hypot(dx,dy);
   const speed=memberSpeed(m);
+  // Agua/pesca/orilla: basta llegar al radio de la orilla seca, no pegarse al río ni al punto exacto
+  const atWaterWork=(m.order==='agua'||m.order==='pescar'||m.order==='orilla')&&!m.returning&&!m.sheltering
+   &&waterDepth(m.x,m.y)<.5&&Math.hypot(m.tx-m.x,m.ty-m.y)<=WATER_WORK_R;
+  if(atWaterWork&&m.state==='go'){m.path=[];m.state='work';if(m.target)m.face=(m.target.wx??m.target.x)<m.x?-1:1}
   if(d>1.0&&m.state==='go'){m.face=dx<0?-1:1;
    let nx=m.x+dx/d*speed*dt,ny=m.y+dy/d*speed*dt;
    const who=whoFor(m);
@@ -1245,7 +1287,8 @@ function harvest(m){
     if(t){const room=BAG_CAP-bagLoad(m);if(room<=0){goCave(m,'bolsa');break}
     const chunk=Math.min(t.hp,7,room);t.hp-=chunk;
     gain(t.subtype==='peces'?'comida':t.subtype,chunk);
-    if(t.hp<=0){t.respawn=360;m.target=nearestNode('agua_recurso',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+    if(t.hp<=0){t.respawn=360;m.target=nearestNode('agua_recurso',m.x,m.y);
+     if(m.target&&!m.returning){const bp=bankPointNear(m.target.x,m.target.y,m.x,m.y);setDestination(m,bp?bp.x:m.target.x,bp?bp.y:m.target.y)}}}break}
   case 'agua':gain('agua',8);break;
   case 'pescar':gain('comida',S.tech.has('anzuelo')?9:4);break;
   case 'alimentos':case 'cultivar':{const t=m.target;const amt=m.order==='cultivar'?10:6;if(t)t.hp-=amt;gain('comida',amt);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
@@ -1877,6 +1920,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={HORIZONS,currentHorizon,relationOf,discoveredGroups,ownedCaveCount,checkSedentary,addPopulation,advanceHorizon,gainCaveCredit,changeFriendship,buildLockedReason,renderGroups,tickGroups,harvest,bagLoad,reveal,nearestNode,pathSpeedAt,memberSpeed,rotLabel,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={HORIZONS,currentHorizon,relationOf,discoveredGroups,ownedCaveCount,checkSedentary,addPopulation,advanceHorizon,gainCaveCredit,changeFriendship,buildLockedReason,renderGroups,tickGroups,harvest,bagLoad,reveal,nearestNode,pathSpeedAt,memberSpeed,rotLabel,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,riverBankPoint,bankPointNear,WATER_WORK_R,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
 const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('groups'))setTimeout(()=>{(S.groups||[]).slice(0,3).forEach(g=>{g.discovered=true;reveal(g.x,g.y,55)});clanGroups()},450);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('place'))setTimeout(()=>{S.res.madera+=300;S.res.piedra+=300;clanBuild(q.get('place'));const at=(q.get('placeAt')||'').split(',').map(Number);if(at.length===2&&at.every(Number.isFinite)){S.cam.x=at[0];S.cam.y=at[1];updatePlacement(at[0],at[1]);renderHUD()}},550);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
