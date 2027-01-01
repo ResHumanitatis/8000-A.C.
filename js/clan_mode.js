@@ -17,7 +17,7 @@ function esc(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const TECH=[
  {id:'fuego',era:'Piedra Nueva',name:'Fuego domesticado',cost:0,desc:'Hoguera permanente'},
  {id:'talla',era:'Piedra Nueva',name:'Talla lítica',cost:3,desc:'+50% piedra/madera'},
- {id:'hacha',era:'Piedra Nueva',name:'Hacha de piedra',cost:5,req:'talla',desc:'Necesaria para talar árboles (arbustos a mano)'},
+ {id:'hacha',era:'Piedra Nueva',name:'Hacha de piedra',cost:5,req:'talla',desc:'Fabrícala en la tarjeta por 5 piedra + 2 madera y equípala para talar árboles (arbustos a mano)'},
  {id:'anzuelo',era:'Piedra Nueva',name:'Anzuelo y red',cost:4,desc:'Pesca eficaz'},
  {id:'nadar',era:'Piedra Nueva',name:'Nadar',cost:4,req:'anzuelo',desc:'Aprender a nadar (tarjeta): cruzar agua >0,50 m sin ahogarse'},
  {id:'trampas',era:'Mesolítico',name:'Trampas',cost:8,req:'talla',desc:'Caza más segura',order:['trampas','🪤 Trampas']},
@@ -67,7 +67,7 @@ function costText(cost){const ab={madera:'🪵mad',piedra:'🪨pie',arcilla:'�
 function canAfford(cost){return Object.entries(cost||{}).every(([k,v])=>(S.res[k]||0)>=v)}
 const ATTRS=[['fuerza','💪 Fuerza','daño cuerpo a cuerpo'],['agilidad','🦶 Agilidad','velocidad y bloqueo'],['resistencia','❤ Resistencia','salud máxima'],['percepcion','👁 Percepción','exploración y recolección'],['carisma','🗣 Carisma','cuidados y clan']];
 const EQUIP={
- arma:{label:'Arma',items:{punos:{icon:'👊',name:'Puños',atk:0,cost:{}},hacha_piedra:{icon:'🪓',name:'Hacha de piedra',atk:6,req:'hacha',cost:{madera:5,piedra:5}},lanza:{icon:'🔱',name:'Lanza',atk:9,req:'trampas',cost:{madera:12,piedra:6}},espada_bronce:{icon:'🗡',name:'Espada de bronce',atk:16,req:'bronce',cost:{bronce:15,madera:5}}}},
+ arma:{label:'Arma',items:{punos:{icon:'👊',name:'Puños',atk:0,cost:{}},hacha_piedra:{icon:'🪓',name:'Hacha de piedra',atk:6,req:'hacha',craft:true,cost:{piedra:5,madera:2}},lanza:{icon:'🔱',name:'Lanza',atk:9,req:'trampas',cost:{madera:12,piedra:6}},espada_bronce:{icon:'🗡',name:'Espada de bronce',atk:16,req:'bronce',cost:{bronce:15,madera:5}}}},
  armadura:{label:'Armadura',items:{ninguna:{icon:'🧥',name:'Sin armadura',def:0,cost:{}},pieles:{icon:'🦌',name:'Armadura de pieles',def:3,cost:{comida:10,madera:5}},cuero:{icon:'🥋',name:'Cuero reforzado',def:6,req:'ceramica',cost:{madera:15,comida:15}},bronce:{icon:'🛡',name:'Coraza de bronce',def:11,req:'bronce',cost:{bronce:20}}}},
  escudo:{label:'Escudo',items:{ninguno:{icon:'✋',name:'Sin escudo',def:0,block:0,cost:{}},madera:{icon:'🪵',name:'Escudo de madera',def:4,block:.15,cost:{madera:18}},bronce:{icon:'🛡',name:'Escudo de bronce',def:8,block:.25,req:'bronce',cost:{bronce:15,madera:8}}}},
  arco:{label:'Arco',items:{ninguno:{icon:'—',name:'Sin arco',atk:0,range:0,cost:{}},simple:{icon:'🏹',name:'Arco simple',atk:8,range:26,req:'arco',cost:{madera:15}},compuesto:{icon:'🏹',name:'Arco compuesto',atk:13,range:34,req:'bronce',cost:{madera:25,bronce:5}}}},
@@ -182,7 +182,7 @@ function orderTarget(order,m){
    const x=Math.max(-300,Math.min(300,m.x+Math.cos(a)*r)),y=Math.max(-300,Math.min(300,m.y+Math.sin(a)*r));
    if(!isExplored(x,y)&&!isBlocked(x,y))return{x,y,kind:'explorar',hp:999}}
   return{x:0,y:15,kind:'cueva',hp:999}}
- if(order==='madera')return nearestNode('arbol',m.x,m.y)||nearestNode('arbusto',m.x,m.y);
+ if(order==='madera')return (S.tech.has('hacha')&&hasAxe(m))?(nearestNode('arbol',m.x,m.y)||nearestNode('arbusto',m.x,m.y)):(nearestNode('arbusto',m.x,m.y)||nearestNode('arbol',m.x,m.y)); // sin hacha equipada: arbustos pequeños a mano, sin material
  if(order==='piedra'||order==='cobre')return nearestNode('roca',m.x,m.y)||nearestNode('cantera',m.x,m.y);
  if(order==='mineral')return nearestNode('mineral',m.x,m.y)||nearestNode('cantera',m.x,m.y);
  if(order==='arcilla')return nearestNode('arcilla',m.x,m.y);
@@ -259,6 +259,7 @@ function setDestination(m,x,y){
  m.path=path;m.state='go';return true;
 }
 // --- Combate, habilidad, equipo y atributos ---
+function hasAxe(m){return m.equip&&m.equip.arma==='hacha_piedra'} // talar árboles: hacha fabricada y equipada
 function equipItem(m,slot){const cat=EQUIP[slot];return cat?cat.items[m.equip[slot]]||Object.values(cat.items)[0]:null}
 function skillOf(m){return{name:SKILL_BY_JOB[m.job]||'Supervivencia',level:1+Math.floor((m.xp||0)/60)}}
 function meleePower(m){return 4+(m.attrs.fuerza||0)*1.1+(equipItem(m,'arma')?.atk||0)+(m.age<13?-2:m.age>60?-1:0)}
@@ -279,16 +280,16 @@ function actionLabel(m){
  if(m.state==='work')return'🛠 trabajando: '+m.order;
  return m.order==='descansar'?'🔥 descansando junto al fuego':'💤 en espera ('+m.order+')';
 }
-function giveOrder(ids,order,point){
+function giveOrder(ids,order,point,exact){
  ids.forEach(id=>{const m=S.members.find(v=>v.id===id);if(!m||m.hp<=0)return;
   if(m.role==='bebé'&&order!=='descansar'){log('👶 El bebé no puede salir: necesita cuidados en la cueva.');return}
   if(order!=='refugio'){m.inside=false;m.sheltering=false} // una orden nueva saca del refugio
   if(point&&order!=='explorar'&&order!=='descansar'&&!isExplored(point.x,point.y)){
    log('🌫 '+m.name+' no sabe qué hay en la niebla de guerra. Primero 🧭 Explorar hasta descubrirlo.');return}
-  const t=point?nearestForOrder(order,point.x,point.y):orderTarget(order,m);
+  const t=(exact&&exact.hp>0)?exact:(point?nearestForOrder(order,point.x,point.y):orderTarget(order,m)); // exacto: el nodo tocado
   if(!t){log('🌫 Sin recursos descubiertos para «'+order+'»: nadie conoce lo que oculta la niebla. Ordena 🧭 Explorar.');return}
-  if(order==='madera'&&t.kind==='arbol'&&!S.tech.has('hacha')){
-   log('🪓 Para talar árboles hace falta descubrir el Hacha de piedra (🌳 Conocimiento). A mano solo arbustos pequeños: 50 madera.');return}
+  if(order==='madera'&&t.kind==='arbol'&&!(S.tech.has('hacha')&&hasAxe(m))){
+   log(S.tech.has('hacha')?'🪓 '+m.name+' no lleva hacha: fabrícala en su tarjeta por 5 piedra + 2 madera y equípala para talar árboles. A mano, arbustos pequeños (🪵50).':'🪓 Para talar árboles hace falta descubrir el Hacha de piedra (🌳 Conocimiento) y fabricarla en la tarjeta por 5 piedra + 2 madera. A mano solo arbustos pequeños: 50 madera.');return}
   m.order=order;m.work=0;m.buildPoint=null;m.returning=null;m.resumeOrder=null;
   m.target=t;
   const idx=ids.indexOf(id),ang=idx*2.4,off=ids.length>1?3.2:0;
@@ -302,9 +303,10 @@ function giveOrder(ids,order,point){
  renderHUD();
 }
 function nearestForOrder(order,x,y){
+ if(order==='madera')return S.tech.has('hacha')?(nearestNode('arbol',x,y)||nearestNode('arbusto',x,y)):(nearestNode('arbusto',x,y)||nearestNode('arbol',x,y));
  const kind={madera:'arbol',piedra:'roca',cobre:'cantera',mineral:'mineral',alimentos:'arbusto',arcilla:'arcilla',arena:'arena',orilla:'agua_recurso',cultivar:'arbusto',cazar:'animal',trampas:'animal',domesticar:'animal'}[order];
  if(!kind)return{x,y,kind:'punto',hp:999};
- return nearestNode(kind,x,y)||(order==='madera'?nearestNode('arbusto',x,y):order==='mineral'?nearestNode('cantera',x,y):null);
+ return nearestNode(kind,x,y)||(order==='mineral'?nearestNode('cantera',x,y):null);
 }
 function consumeFromBag(m){
  // Bolsa compartida (100 entre agua, comida y material): puede comer/beber de lo que lleva,
@@ -549,6 +551,22 @@ function drawWeather(ctx,W,H,sc,P){
   }
  }
 }
+function nodeLabel(ctx,x,y,n,dpr){ // cantidad que queda / total bajo el nodo, con barra que baja al recolectar
+ const icons={arbol:'🪵',arbusto:'🪵',roca:'🪨',arcilla:'🏺',arena:'🏖',animal:'❤',
+  oro:'🟡',plata:'⚪',hierro:'🔩',carbon:'⚫',bronce:'🟠',perlas:'🦪',conchas:'🐚',juncos:'🌾',peces:'🐟'};
+ const icon=n.kind==='cantera'?'⛏':n.kind==='mineral'?icons[n.mineral]:n.kind==='agua_recurso'?icons[n.subtype]:icons[n.kind]||'◆';
+ const left=Math.max(0,Math.ceil(n.hp)),total=n.maxhp,frac=n.kind==='cantera'?1:(total?left/total:0);
+ const txt=n.kind==='cantera'?icon+n.mineral+' ∞':icon+left+'/'+total;
+ ctx.font=`bold ${10.5*dpr}px sans-serif`;ctx.textAlign='center';
+ const w=Math.max(46*dpr,ctx.measureText(txt).width+12*dpr),h=19*dpr,ly=y+4*dpr;
+ ctx.fillStyle=left>0?'rgba(24,16,8,.78)':'rgba(24,16,8,.55)';
+ ctx.beginPath();ctx.roundRect(x-w/2,ly,w,h,5*dpr);ctx.fill();
+ ctx.strokeStyle=left>0?'rgba(232,180,119,.75)':'rgba(160,140,110,.5)';ctx.lineWidth=1*dpr;ctx.stroke();
+ ctx.fillStyle=left>0?'#ffe9c4':'#b8a888';ctx.fillText(txt,x,ly+12.5*dpr);
+ ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(x-w/2+4*dpr,ly+h-4.5*dpr,w-8*dpr,3*dpr);
+ ctx.fillStyle=frac>.5?'#7ee787':frac>.25?'#ffd76a':'#ff7b72';
+ if(frac>0)ctx.fillRect(x-w/2+4*dpr,ly+h-4.5*dpr,(w-8*dpr)*frac,3*dpr);
+}
 function draw(){
  const cv=$('#clan-canvas');if(!cv||!S)return;const ctx=cv.getContext('2d');
  const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;
@@ -741,26 +759,37 @@ function draw(){
     ctx.fillText(m.name+' · '+m.job+' · 🎒'+Math.round(bagLoad(m))+'/'+BAG_CAP,x,y-mh-12*dpr)}
   }else{ // nodos de naturaleza con volumen y sombra
    const n=o;
-   if(n.hp<=0){diamond(n.x,n.y,1.8,'rgba(60,40,20,.9)');continue}
+   if(n.hp<=0){diamond(n.x,n.y,1.8,'rgba(60,40,20,.9)');
+    if(isExplored(n.x,n.y)){ // agotado: tocón/restos y cantidad a 0
+     if(n.kind==='arbol'||n.kind==='arbusto'){ctx.fillStyle='#6b4a2f';ctx.fillRect(x-2.2*dpr,y-5*dpr,4.4*dpr,5*dpr)}
+     nodeLabel(ctx,x,y,n,dpr)}continue}
    shadow(n.x,n.y,(n.copa||3)/2,.26);
    let ok=false;
-   if(n.kind==='arbol'){ // tronco visible bajo la copa: árbol alto de verdad
+   const frac=n.kind==='cantera'?1:Math.max(0,Math.min(1,n.hp/n.maxhp)); // el nodo encoge según lo que queda
+   const beingFelled=S.members.some(m=>m.hp>0&&m.state==='work'&&m.target===n);
+   const shake=beingFelled?Math.sin(S.time*18+n.x)*1.6*dpr:0;
+   if(n.kind==='arbol'){ // tronco visible bajo la copa: árbol alto de verdad; encoge al talarlo
     ctx.strokeStyle='#4a3520';ctx.lineWidth=Math.max(2,.55*sc);ctx.beginPath();
-    ctx.moveTo(x,y);ctx.lineTo(x,y-n.h*.34*sc);ctx.stroke();
-    ok=drawSprite(ctx,n.h>15?'pino':'roble',x,y+1*sc,n.copa*1.5*sc,n.h*1.25*sc);}
-   else if(n.kind==='roca')ok=drawSprite(ctx,'roca',x,y+1*sc,n.copa*2.2*sc,n.copa*1.7*sc);
-   else if(n.kind==='arbusto')ok=drawSprite(ctx,'arbusto-bayas',x,y+1*sc,n.copa*2*sc,n.copa*1.6*sc);
+    ctx.moveTo(x,y);ctx.lineTo(x+shake,y-n.h*.34*sc*(0.6+0.4*frac));ctx.stroke();
+    ok=drawSprite(ctx,n.h>15?'pino':'roble',x+shake,y+1*sc,n.copa*1.5*sc*(0.7+0.3*frac),n.h*1.25*sc*(0.6+0.4*frac));}
+   else if(n.kind==='roca')ok=drawSprite(ctx,'roca',x+shake,y+1*sc,n.copa*2.2*sc*(0.55+0.45*frac),n.copa*1.7*sc*(0.55+0.45*frac));
+   else if(n.kind==='arbusto')ok=drawSprite(ctx,'arbusto-bayas',x+shake,y+1*sc,n.copa*2*sc*(0.65+0.35*frac),n.copa*1.6*sc*(0.6+0.4*frac));
    else if(n.kind==='animal'){const big=n.size==='grande',small=n.size==='pequeno';ok=drawSprite(ctx,big?'mamut':'ciervo',x,y+1*sc,(big?11:small?4.6:8.5)*sc,(big?9:small?3.8:7)*sc,Math.sin(S.time*.13+n.y)<0)}
    else if(['mineral','cantera','arcilla','arena','agua_recurso'].includes(n.kind)){
     const icons={oro:'🟡',plata:'⚪',hierro:'🔩',carbon:'⚫',bronce:'🟠',arcilla:'🏺',arena:'🏖',perlas:'🦪',conchas:'🐚',juncos:'🌾',peces:'🐟'};
     const label=n.kind==='cantera'?'⛏ cantera '+n.mineral:n.kind==='mineral'?icons[n.mineral]+' '+n.mineral:n.kind==='agua_recurso'?icons[n.subtype]+' '+n.subtype:icons[n.kind]+' '+n.kind;
-    diamond(n.x,n.y,n.kind==='cantera'?6:3.2,n.kind==='cantera'?'rgba(105,92,80,.95)':n.kind==='arcilla'?'rgba(160,90,55,.9)':n.kind==='arena'?'rgba(220,190,130,.9)':'rgba(90,90,90,.85)');
+    diamond(n.x,n.y,(n.kind==='cantera'?6:3.2)*(0.55+0.45*frac),n.kind==='cantera'?'rgba(105,92,80,.95)':n.kind==='arcilla'?'rgba(160,90,55,.9)':n.kind==='arena'?'rgba(220,190,130,.9)':'rgba(90,90,90,.85)');
     ctx.font=`${Math.max(13,2.2*sc)}px sans-serif`;ctx.textAlign='center';ctx.fillText(label.split(' ')[0],x,y-1*sc);
     if(S.cam.scale>2.2){ctx.fillStyle='rgba(0,0,0,.55)';const tw=ctx.measureText(label).width+8*dpr;
      ctx.fillRect(x-tw/2,y-4.6*sc,tw,15*dpr);ctx.fillStyle='#fff';ctx.font=`${10*dpr}px sans-serif`;ctx.fillText(label,x,y-4.6*sc+11*dpr)}
     ok=true;}
    if(!ok){ctx.fillStyle=n.kind==='arbol'?'#2f662f':n.kind==='roca'?'#7d7a72':n.kind==='arbusto'?'#4d7a35':'#6b4a2f';
-    ctx.beginPath();ctx.ellipse(x,y-(n.h||2)*sc*.5,(n.copa||3)/2*sc,(n.h||2)*sc*.55,0,0,7);ctx.fill()}
+    ctx.beginPath();ctx.ellipse(x+shake,y-(n.h||2)*sc*.5*frac,(n.copa||3)/2*sc*frac,(n.h||2)*sc*.55*frac,0,0,7);ctx.fill()}
+   if(isExplored(n.x,n.y)){
+    if(S.members.some(m=>m.hp>0&&m.target===n)){ // objetivo marcado
+     ctx.strokeStyle=beingFelled?'#ffd76a':'rgba(255,215,106,.65)';ctx.lineWidth=2*dpr;
+     ctx.beginPath();ctx.ellipse(x,y,(n.copa||3)*.62*sc,(n.copa||3)*.31*sc,0,0,7);ctx.stroke()}
+    nodeLabel(ctx,x,y,n,dpr)} // cantidad abajo, bajando al recolectar/talar/picar
   }
  }
  // NIEBLA DE GUERRA en rombos: solo se ve lo explorado
@@ -983,24 +1012,40 @@ function harvest(m){
   if(put<amt)log('🎒 Bolsa de '+m.name+' llena ('+BAG_CAP+'/'+BAG_CAP+'): vuelve a depositar a la cueva.');
   if(bagLoad(m)>=BAG_CAP&&!m.returning)goCave(m,'bolsa');};
  switch(m.order){
-  case 'madera':{const t=m.target;if(t&&(t.kind==='arbol'||t.kind==='arbusto')){
-    if(t.kind==='arbol'&&!S.tech.has('hacha')){log('🪓 Sin hacha descubierta no se tala el árbol.');m.order='descansar';break}
-    const chunk=Math.min(t.hp,Math.round(12*mult));t.hp-=chunk;gain('madera',chunk);
-    if(t.hp<=0){t.respawn=t.built?0:240;log((t.kind==='arbusto'?'🌿 Arbusto pequeño':'🌲 Árbol de '+t.h.toFixed(0)+' m')+' da '+t.wood+' madera en total. Rebrota en 4 min si no construyes encima.');
-     m.target=nearestNode('arbol',m.x,m.y)||nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'piedra':case 'cobre':{const t=m.target;if(t){const chunk=t.kind==='cantera'?Math.round(14*mult):Math.min(t.hp,Math.round(14*mult));t.hp-=chunk;gain('piedra',chunk);
+  case 'madera':{let t=m.target;
+    if(!t||t.hp<=0)t=m.target=((S.tech.has('hacha')&&hasAxe(m))?nearestNode('arbol',m.x,m.y):null)||nearestNode('arbusto',m.x,m.y);
+    if(t&&(t.kind==='arbol'||t.kind==='arbusto')){
+    if(t.kind==='arbol'&&!(S.tech.has('hacha')&&hasAxe(m))){ // sin hacha equipada: a arbustos pequeños, a mano y sin material
+     const bush=nearestNode('arbusto',m.x,m.y);
+     if(bush){log('🌿 '+m.name+' sin hacha equipada tala arbustos pequeños a mano (🪵'+Math.ceil(bush.hp)+'/'+bush.maxhp+'). Árboles: fabrica el hacha en su tarjeta (5 piedra + 2 madera).');
+      m.target=bush;if(!m.returning)setDestination(m,bush.x,bush.y)}
+     else{log('🪓 Sin hacha descubierta no se tala el árbol y no hay arbustos descubiertos.');m.order='descansar'}break}
+    const room=BAG_CAP-bagLoad(m);
+    if(room<=0){goCave(m,'bolsa');break} // no se pierde madera del árbol por bolsa llena
+    const chunk=Math.min(t.hp,Math.round(12*mult),room);t.hp-=chunk;gain('madera',chunk);
+    if(t.hp<=0){t.respawn=t.built?0:240;log((t.kind==='arbusto'?'🌿 Arbusto pequeño talado a mano':'🌲 Árbol de '+t.h.toFixed(0)+' m talado')+': dio '+t.wood+' madera en total, queda 🪵0/'+t.maxhp+'. Rebrota en 4 min si no construyes encima.');
+     m.target=((S.tech.has('hacha')&&hasAxe(m))?nearestNode('arbol',m.x,m.y):null)||nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
+  case 'piedra':case 'cobre':{let t=m.target;if(!t||t.hp<=0)t=m.target=nearestNode('roca',m.x,m.y)||nearestNode('cantera',m.x,m.y);
+    if(t){const room=BAG_CAP-bagLoad(m);if(room<=0){goCave(m,'bolsa');break}
+    const chunk=Math.min(t.kind==='cantera'?Math.round(14*mult):Math.min(t.hp,Math.round(14*mult)),room);t.hp-=chunk;gain('piedra',chunk);
     if(t.kind!=='cantera'&&t.hp<=0){log('🪨 Roca agotada: dio '+t.yield+' piedra según su tamaño.');t.respawn=300;m.target=nearestNode('roca',m.x,m.y)||nearestNode('cantera',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'mineral':{const t=m.target;if(t){const chunk=t.kind==='cantera'?10:Math.min(t.hp,10);t.hp-=chunk;gain(t.mineral,chunk);
+  case 'mineral':{let t=m.target;if(!t||t.hp<=0)t=m.target=nearestNode('mineral',m.x,m.y)||nearestNode('cantera',m.x,m.y);
+    if(t){const room=BAG_CAP-bagLoad(m);if(room<=0){goCave(m,'bolsa');break}
+    const chunk=Math.min(t.kind==='cantera'?10:Math.min(t.hp,10),room);t.hp-=chunk;gain(t.mineral,chunk);
     if(t.kind==='cantera'&&Math.random()<.2)log('⛏ Cantera de '+t.mineral+' en la montaña: recurso casi infinito.');
     if(t.kind!=='cantera'&&t.hp<=0){log('💎 Rastro de '+t.mineral+' agotado ('+t.yield+' en total).');t.respawn=600;m.target=nearestNode('mineral',m.x,m.y)||nearestNode('cantera',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'arcilla':case 'arena':{const t=m.target;if(t){const chunk=Math.min(t.hp,9);t.hp-=chunk;gain(m.order,chunk);
+  case 'arcilla':case 'arena':{let t=m.target;if(!t||t.hp<=0)t=m.target=nearestNode(m.order,m.x,m.y);
+    if(t){const room=BAG_CAP-bagLoad(m);if(room<=0){goCave(m,'bolsa');break}
+    const chunk=Math.min(t.hp,9,room);t.hp-=chunk;gain(m.order,chunk);
     if(t.hp<=0){t.respawn=420;m.target=nearestNode(m.order,m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
-  case 'orilla':{const t=m.target;if(t){const chunk=Math.min(t.hp,7);t.hp-=chunk;
+  case 'orilla':{let t=m.target;if(!t||t.hp<=0)t=m.target=nearestNode('agua_recurso',m.x,m.y);
+    if(t){const room=BAG_CAP-bagLoad(m);if(room<=0){goCave(m,'bolsa');break}
+    const chunk=Math.min(t.hp,7,room);t.hp-=chunk;
     gain(t.subtype==='peces'?'comida':t.subtype,chunk);
     if(t.hp<=0){t.respawn=360;m.target=nearestNode('agua_recurso',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}}break}
   case 'agua':gain('agua',8);break;
   case 'pescar':gain('comida',S.tech.has('anzuelo')?9:4);break;
-  case 'alimentos':case 'cultivar':{const t=m.target;if(t)t.hp-=10;gain('comida',m.order==='cultivar'?10:6);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
+  case 'alimentos':case 'cultivar':{const t=m.target;const amt=m.order==='cultivar'?10:6;if(t)t.hp-=amt;gain('comida',amt);if(t&&t.hp<=0){t.respawn=150;m.target=nearestNode('arbusto',m.x,m.y);if(m.target&&!m.returning)setDestination(m,m.target.x,m.target.y)}break}
   case 'cazar':case 'atacar':case 'trampas':case 'domesticar':{const t=m.target;if(t&&S.hostiles.includes(t)){t.hp-=meleePower(m)*2;if(t.hp<=0&&!t.deadLogged){t.deadLogged=true;gainXp(m,22);log('👊 '+m.name+' abate a la fiera a puños/arma.')}break}
     if(t){const rp=rangedPower(m);t.hp-=Math.round((rp?rp.atk+18:meleePower(m)*2)*(m.order==='trampas'?1.3:1));gainXp(m,6);
     if(Math.random()<.12&&m.order==='cazar'){m.hp-=12;log('🦌 '+m.name+' resulta herido cazando.')}
@@ -1217,7 +1262,7 @@ window.clanEquip=(id,slot,itemId)=>{const m=S.members.find(x=>x.id===id);if(!m)r
  if(!canAfford(item.cost)){log('🎒 Faltan recursos en la cueva para '+item.name+': '+costText(item.cost)+'.');return}
  Object.entries(item.cost||{}).forEach(([k,v])=>S.res[k]-=v);
  m.equip[slot]=itemId;
- log(item.icon+' '+m.name+' equipa '+item.name+' ('+EQUIP[slot].label+'). Ataque 👊'+Math.round(meleePower(m))+' · Defensa 🛡'+defenseOf(m)+'.');
+ log(item.icon+' '+m.name+(item.craft?' fabrica con '+costText(item.cost)+' y equipa ':' equipa ')+item.name+' ('+EQUIP[slot].label+').'+(itemId==='hacha_piedra'?' Ya puede talar árboles.':'')+' Ataque 👊'+Math.round(meleePower(m))+' · Defensa 🛡'+defenseOf(m)+'.');
  saveIdentity();renderCard(true);renderHUD()};
 function renderCard(force){
  const el=$('#clan-card');if(!el||!S)return;
@@ -1232,7 +1277,7 @@ function renderCard(force){
   const cur=equipItem(m,slot);
   const opts=Object.entries(EQUIP[slot].items).map(([iid,it])=>{
    const locked=it.req&&!S.tech.has(it.req),afford=canAfford(it.cost),isCur=m.equip[slot]===iid;
-   return `<button ${isCur||locked||!afford?'disabled':''} class="${isCur?'clan-eq-on':''}" onclick="clanEquip('${m.id}','${slot}','${iid}')" title="${esc(it.name)}${locked?' · requiere '+it.req:''}">${locked?'🔒':it.icon} ${it.name}${Object.keys(it.cost||{}).length?'<small>'+costText(it.cost)+'</small>':''}</button>`}).join('');
+   return `<button ${isCur||locked||!afford?'disabled':''} class="${isCur?'clan-eq-on':''}" onclick="clanEquip('${m.id}','${slot}','${iid}')" title="${esc(it.name)}${locked?' · requiere descubrir Hacha de piedra en Conocimiento':it.craft?' · fabricar y equipar':''}">${locked?'🔒':it.icon} ${it.craft&&!isCur?'Fabricar y equipar: ':''}${it.name}${Object.keys(it.cost||{}).length?'<small>'+costText(it.cost)+'</small>':''}</button>`}).join('');
   return `<div class="clan-eq-slot"><b>${EQUIP[slot].label}: ${cur.icon} ${cur.name}</b><div class="clan-eq-opts">${opts}</div></div>`}).join('');
  el.innerHTML=`<button class="clan-card-x" onclick="clanCloseCard()" aria-label="Cerrar tarjeta">✖</button>
  <div class="clan-card-head"><span class="clan-card-face"><img src="./public/assets/personajes/${modelCat(m)}-${m.model||0}.webp" onerror="this.onerror=null;this.src='./public/assets/personajes/${modelCat(m)}-${m.model||0}.svg'" alt="Modelo ${modelCat(m)} ${(m.model||0)+1} de 10" style="width:54px;height:72px;object-fit:contain"></span>
@@ -1449,7 +1494,7 @@ function bindCanvas(){
    else if(best)order={arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]||'descansar';
    else if(p.x>120)order='agua';else if(Math.hypot(p.x,p.y-4)<17)order='descansar';
    else order=[...S.selected].map(id=>S.members.find(m=>m.id===id)).find(Boolean)?.order||'alimentos';
-   giveOrder([...S.selected],order,p);log('👉 Orden: '+order+' en el punto marcado.');
+   giveOrder([...S.selected],order,p,best);log('👉 Orden: '+order+(best&&best.kind==='arbol'?' · 🌲 árbol de '+best.h.toFixed(0)+' m, 🪵'+Math.ceil(best.hp)+'/'+best.maxhp+' madera':best&&best.kind==='arbusto'?' · 🌿 arbusto pequeño, 🪵'+Math.ceil(best.hp)+'/'+best.maxhp+' madera a mano':'')+' en el punto marcado.');
   }else if(drag&&drag.box){ // selección múltiple por arrastre
    const x0=Math.min(down.x,e.clientX),x1=Math.max(down.x,e.clientX),y0=Math.min(down.y,e.clientY),y1=Math.max(down.y,e.clientY);
    const sel=alive().filter(m=>{const s=worldToClient(cv,m.x,m.y);return s.x>=x0&&s.x<=x1&&s.y>=y0&&s.y<=y1});
@@ -1462,7 +1507,7 @@ function bindCanvas(){
     let best=null,bd=14;for(const n of S.nodes){if(n.hp<=0||!isExplored(n.x,n.y))continue;const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<bd){bd=d;best=n}}
     const order=S.mountains.some(mt=>Math.hypot(p.x-mt.x,p.y-mt.y)<mt.r+1.2)?'camino':
      best?({arbol:'madera',roca:'piedra',arbusto:'alimentos',animal:'cazar',mineral:'mineral',cantera:'mineral',arcilla:'arcilla',arena:'arena',agua_recurso:'orilla'}[best.kind]):(p.x>120&&isExplored(p.x,p.y)?'agua':'explorar');
-    giveOrder([...S.selected],order,p);
+    giveOrder([...S.selected],order,p,best);
    }
   }
   down=null;drag=null;renderHUD();
@@ -1589,6 +1634,6 @@ const css=document.createElement('style');css.textContent=`
 document.head.appendChild(css);
 // Sustituye el flujo tras elegir cuna: nueva dinámica clan/construcción
 window.selectBiome=function(id){startClan(id)};
-window.startClan=startClan;window.clanState=()=>S;window.clanDebug={findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
+window.startClan=startClan;window.clanState=()=>S;window.clanDebug={harvest,bagLoad,reveal,nearestNode,findPath,isBlocked,nearestFree,setDestination,giveOrder,setWeather,isExplored,orderTarget,caregiver,terrainAlt,waterDepth,windInfo,isWater,insideMembers,caveDefenseDps,enterCave,CAVE_CAP,drawMinimap,meleePower,rangedPower,defenseOf,blockChance,skillOf,actionLabel,equipItem,EQUIP,canSwim,whoFor,nearestShore,buildCheck,buildRadius,pathSegmentPoints,placeBuilding,updatePlacement,panCamScreen,updateCamera,clampCam,BUILDINGS};window.clanWeather=setWeather;
 const q=new URLSearchParams(location.search);if(q.get('clan'))setTimeout(()=>{startClan(q.get('clan'));if(q.get('map'))setTimeout(()=>clanMap(q.get('map')),350);if(q.get('cave'))setTimeout(()=>clanCave(),400);if(q.get('raid'))setTimeout(()=>{S.raidTimer=0.01},500);if(q.get('weather'))setTimeout(()=>setWeather(q.get('weather'),120),450);if(q.get('refuge'))setTimeout(()=>clanRefuge(),600);if(q.get('build'))setTimeout(()=>clanBuildCat(q.get('build')),500);if(q.get('place'))setTimeout(()=>{S.res.madera+=300;S.res.piedra+=300;clanBuild(q.get('place'));const at=(q.get('placeAt')||'').split(',').map(Number);if(at.length===2&&at.every(Number.isFinite)){S.cam.x=at[0];S.cam.y=at[1];updatePlacement(at[0],at[1]);renderHUD()}},550);if(q.get('orders'))setTimeout(()=>clanOrders(),500);if(q.get('card'))setTimeout(()=>{const mm=S.members[Number(q.get('card'))||6]||S.members[6];clanSelect(mm.id)},500);if(q.get('tech'))setTimeout(()=>{q.get('tech').split(',').forEach(t=>S.tech.add(t));S.res.arcilla=30;S.res.oro=12;renderHUD()},450)},300);
 })();
