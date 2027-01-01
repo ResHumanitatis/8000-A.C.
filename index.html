@@ -1584,6 +1584,15 @@
   #save-panel,#shared-panel{position:relative;z-index:9}
   @media(max-width:820px){#intro-content{gap:6px;padding:28px 12px calc(10px + env(safe-area-inset-bottom))}#intro-msg{min-height:3.9em;font-size:.92rem;padding:2px 4px}#intro-actions{width:100%}#intro-actions button{flex:1;min-width:120px}#intro-kicker{letter-spacing:3px}}
   @media(prefers-reduced-motion:reduce){.parietal-img,#fire-shadows,#fire-glow{animation:none;transition:opacity .4s}}
+
+  /* Fondo rupestre: Elige tu Cuna */
+  #screen-biome{isolation:isolate;overflow-y:auto;overflow-x:hidden;padding:calc(22px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(8,5,3,.42),rgba(8,5,3,.58) 48%,rgba(5,3,2,.82)),radial-gradient(ellipse at 50% 38%,rgba(0,0,0,.08),rgba(0,0,0,.52) 78%),url('./public/assets/intro/cueva-caza.svg') center center/cover no-repeat #0b0705}
+  #screen-biome h1{position:relative;z-index:1;margin:0 0 22px;padding:10px 26px 12px;text-align:center;background:rgba(10,6,4,.58);border-radius:18px 6px 18px 7px;box-shadow:0 12px 34px rgba(0,0,0,.55);text-shadow:0 2px 0 rgba(0,0,0,.75),0 0 24px rgba(184,66,38,.45);backdrop-filter:blur(3px)}
+  #screen-biome .grid-2x2{position:relative;z-index:1;width:min(920px,94vw);max-width:920px}
+  #screen-biome .card{min-height:238px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(150deg,rgba(48,35,22,.90),rgba(20,14,10,.92));backdrop-filter:blur(3px);box-shadow:0 16px 38px rgba(0,0,0,.58),inset 0 0 0 1px rgba(232,180,119,.10)}
+  #screen-biome .card:hover,#screen-biome .card.selected{background:linear-gradient(150deg,rgba(78,52,30,.94),rgba(34,22,14,.94))}
+  #screen-biome .card p{color:#ecd8b8;text-shadow:0 1px 5px rgba(0,0,0,.85)}
+  @media(max-width:820px){#screen-biome{justify-content:flex-start;padding:calc(14px + env(safe-area-inset-top)) 12px calc(18px + env(safe-area-inset-bottom));background-position:center center}#screen-biome h1{margin:0 0 14px;padding:8px 18px 10px}#screen-biome .grid-2x2{gap:10px;width:100%;max-width:560px}#screen-biome .card{min-height:196px;padding:12px 8px}}
 </style>
 </head>
 <body>
